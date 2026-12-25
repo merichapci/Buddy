@@ -7,7 +7,7 @@ optional LLM brain. The API key lives ONLY in this process's environment:
     BUDDY_LLM_API_KEY=sk-... python3 server.py
 
 Optional: BUDDY_LLM_ENDPOINT (default OpenAI Responses API URL),
-BUDDY_LLM_MODEL (default gpt-6.2-sol), PORT, BUDDY_TOKEN (shared token for
+BUDDY_LLM_MODEL (default gpt-6.3-astra), PORT, BUDDY_TOKEN (shared token for
 /api/*; the bundled UI is for localhost — add HTTPS + real auth before
 exposing it to a network). Without a key, /api/chat returns 503 and the
 browser falls back to BUDDY's built-in offline brain.
@@ -25,7 +25,7 @@ TOKEN = os.environ.get("BUDDY_TOKEN", "")
 LLM_KEY = os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 LLM_ENDPOINT = os.environ.get(
     "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses")
-LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.2-sol")
+LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.3-astra")
 lock = threading.Lock()
 BLOCKED = {".env", "buddy.db", "server.py"}  # never served over HTTP
 
