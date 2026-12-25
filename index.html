@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BUDDY AI</title><link rel="stylesheet" href="css/styles.css"></head>
+<body>
+<header><div class="logo">◉ BUDDY <span>AI</span></div>
+<nav>
+<button data-view="chat" class="active">Talk</button>
+<button data-view="memory">Memory</button>
+<button data-view="mind">Mind</button>
+<button data-view="settings">Personality</button>
+</nav><div id="status" class="pill">● local brain</div></header>
+<main>
+<section id="view-chat" class="view active">
+ <div class="robot-wrap"><div id="robot" class="robot idle">
+  <div class="antenna"><i></i></div><div class="head">
+   <div class="ear l"></div><div class="ear r"></div>
+   <div class="face"><div class="eyes"><span></span><span></span></div>
+   <div id="mouth" class="mouth"></div><div class="cheeks"><i></i><i></i></div></div>
+  </div><div class="neck"></div><div class="body"><div class="core"></div></div>
+ </div><p id="robotState">Hi, I’m BUDDY. Say “Buddy” or type below.</p>
+ <p id="clock" class="pill">🕐 …</p>
+ <p id="locState" class="muted">📍 Location off — I won’t guess where you are.</p>
+ <div class="voicebar">
+  <button id="micBtn">🎙 Talk</button>
+  <button id="wakeBtn">Wake word: off</button>
+  <button id="handsBtn">Hands-free: off</button>
+  <button id="stopBtn">⏹ Stop voice</button>
+  <button id="locBtn">📍 Share location</button>
+ </div></div>
+ <div class="chatbox"><div id="messages"></div>
+  <div id="thinking" hidden><i></i><i></i><i></i> BUDDY is thinking…</div>
+  <form id="chatForm"><input id="input" autocomplete="off"
+   placeholder="Ask, teach me (“remember that…”), or give feedback…">
+   <button>Send ➤</button></form>
+  <div class="chips">
+   <button data-say="What do you remember about me?">What do you remember?</button>
+   <button data-say="Reflect on our conversations">Reflect</button>
+   <button data-say="What should you learn next?">What to learn?</button>
+   <button data-say="Tell me a joke">Make me laugh</button>
+   <button data-say="What time is it?">What time is it?</button>
+   <button data-say="Where am I?">Where am I?</button>
+  </div></div>
+</section>
+<section id="view-memory" class="view">
+ <h2>Memory dashboard</h2><p class="muted">Stored on this device (and in SQLite when run via server.py). Inspect, correct or delete anything — BUDDY never invents a memory silently.</p>
+ <form id="memForm"><input id="memInput" placeholder="Add a fact, e.g. My favourite colour is teal">
+ <select id="memKind"><option>fact</option><option>preference</option><option>project</option><option>experience</option><option>temporary</option></select>
+ <button>Add memory</button></form>
+ <input id="memSearch" placeholder="🔎 Search memories (semantic-ish TF-IDF)…">
+ <div id="memStats" class="cards"></div><div id="memList"></div>
+ <div class="row"><button id="exportBtn">⬇ Export backup (JSON)</button>
+ <label class="filebtn">⬆ Restore backup<input id="importFile" type="file" accept=".json" hidden></label>
+ <button id="wipeBtn" class="danger">Delete all data</button></div>
+</section>
+<section id="view-mind" class="view">
+ <h2>Knowledge &amp; evolution</h2>
+ <div id="mindStats" class="cards"></div>
+ <div class="grid">
+  <div class="card"><h3>🧠 Reflection</h3><div id="reflection">No reflection yet.</div>
+   <button id="reflectBtn" class="primary">Reflect now</button></div>
+  <div class="card"><h3>🕳 Knowledge gaps &amp; suggestions</h3><ul id="gaps"></ul></div>
+  <div class="card"><h3>📋 Plans BUDDY is tracking</h3><ul id="plans"></ul>
+   <form id="planForm"><input id="planInput" placeholder="New plan / goal…"><button>Add</button></form></div>
+  <div class="card"><h3>🔗 Knowledge graph</h3><div id="graph" class="muted"></div></div>
+ </div>
+ <p class="muted">Honest note: BUDDY improves by storing, organising and retrieving memories and by adjusting personality from your feedback. It does <b>not</b> retrain the underlying AI model.</p>
+</section>
+<section id="view-settings" class="view">
+ <h2>Personality &amp; brain settings</h2><div class="grid">
+ <div class="card"><h3>Traits</h3><div id="sliders"></div></div>
+ <div class="card"><h3>Voice</h3>
+  <label>Voice <select id="voiceSel"></select></label>
+  <label>Speed <input id="rate" type="range" min="0.6" max="1.5" step="0.05"></label>
+  <label>Pitch <input id="pitch" type="range" min="0.6" max="1.6" step="0.05"></label>
+  <button id="voiceTest" class="primary">Test voice</button>
+  <p class="muted">Wake word uses your browser’s speech recognition and only runs after you switch it on and grant microphone permission. It is not always-on in the background.</p></div>
+ <div class="card"><h3>Advanced brain (optional, server-side)</h3>
+  <p class="muted">Without a key, BUDDY uses its built-in local brain: memory, clock &amp; location answers, maths, planning, reflection and chat — fully offline. For full LLM reasoning, set the key in the <b>server</b> environment and restart: <code>BUDDY_LLM_API_KEY=… python3 server.py</code> (optionally <code>BUDDY_LLM_MODEL</code> / <code>BUDDY_LLM_ENDPOINT</code>). The key never enters the browser, localStorage, exports, or this source code.</p>
+  <p id="apiState" class="muted">Checking brain…</p></div>
+ <div class="card"><h3>Time &amp; location</h3>
+  <p class="muted">BUDDY always knows your device’s local date, time and timezone. Location is off until you tap “📍 Share location” and grant browser permission; coordinates are kept in memory only, never saved or exported, and BUDDY reports coordinates rather than inventing a place name.</p>
+  <p id="locState2" class="muted"></p></div> </div>
+</section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body></html>
