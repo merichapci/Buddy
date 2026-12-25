@@ -37,7 +37,7 @@ export class Memory {
           const prior = map.get(item.id);
           const newer = !prior || Date.parse(item.updated || item.at || item.created || 0) >=
             Date.parse(prior.updated || prior.at || prior.created || 0);
-          if (newer) map.set(item.id, item);
+          if (newer) map.set(key, item);
         });
         return [...map.values()];
       };
