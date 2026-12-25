@@ -1,4 +1,4 @@
-import { getServerToken, authHeaders } from "./auth.js?v=22";
+import { getServerToken, authHeaders } from "./auth.js?v=26";
 // BUDDY long-term memory: localStorage + optional SQLite sync via server.py.
 // Retrieval is TF-IDF cosine similarity (real, local, no model download).
 // It is "semantic-ish", not a neural embedding — see docs/CAPABILITIES.md.
