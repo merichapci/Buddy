@@ -176,7 +176,7 @@ $("#voiceTest").onclick = () => voice.speak(
   "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
 async function brainStatus() { await brain.detectServerBrain();
   $("#status").textContent = brain.mode === "llm"
-    ? `● LLM brain live (${brain.model})` : "● free AI brain + live knowledge";
+    ? `● LLM brain live (${brain.model})` : "● local brain + optional AI";
   $("#apiState").textContent = brain.mode === "llm"
     ? `Advanced brain live via the server (${brain.model}). Relevant memories + live time/location context are sent with each message; the key stays on the server.`
     : "Local brain active: memory, clock, built-in knowledge and basic chat. Connect an AI provider for stronger general answers. If the provider is unavailable, BUDDY will say so rather than guess."; }
