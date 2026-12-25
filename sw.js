@@ -1,4 +1,4 @@
-const CACHE = "buddy-ai-v6";
+const CACHE = "buddy-ai-v7";
 const ASSETS = ["./", "./index.html", "./css/styles.css", "./manifest.webmanifest", "./icon.svg",
   "./js/app.js", "./js/brain.js", "./js/context.js", "./js/evolution.js",
   "./js/memory.js", "./js/personality.js", "./js/voice.js"];
