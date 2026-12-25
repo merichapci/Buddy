@@ -38,11 +38,11 @@ Voice recognition needs Chrome or Edge and microphone permission.
 
 ## Advanced brain (optional, server-side key)
 
-For OpenAI-powered conversation and reasoning, give the **server** your API key via its environment. BUDDY now uses the OpenAI Responses API with GPT-6.2 Sol by default. The key is never typed into the browser, stored in localStorage, included in exports, or present in this source code:
+For OpenAI-powered conversation and reasoning, give the **server** your API key via its environment. BUDDY now uses the OpenAI Responses API with GPT-6.3 Astra by default. The key is never typed into the browser, stored in localStorage, included in exports, or present in this source code:
 
 ```bash
 export BUDDY_LLM_API_KEY=sk-your-own-key      # required for LLM tier
-export BUDDY_LLM_MODEL=gpt-6.2-sol            # optional
+export BUDDY_LLM_MODEL=gpt-6.3-astra            # optional
 export BUDDY_LLM_ENDPOINT=https://api.openai.com/v1/responses  # optional, any OpenAI-compatible API
 python3 server.py
 ```
@@ -50,9 +50,8 @@ python3 server.py
 The status pill then shows “LLM brain live”. Relevant memories and live
 time/location context are sent with each message; the model is instructed
 never to invent memories or location, and it cannot write memories itself —
-only your explicit “remember that…” commands do. If the provider is
-unreachable, BUDDY says so and answers with its local brain instead of
-going dead. API usage may cost money with your provider.
+only your explicit “remember that…” commands do. If the provider is unreachable, BUDDY tells you clearly and does not
+substitute an unrelated Wikipedia result or pretend it answered your question. API usage may cost money with your provider.
 
 ## Tests
 
