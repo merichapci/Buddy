@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: buddy-ai
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: "echo 'BUDDY has no third-party Python dependencies'"
+    startCommand: "python server.py"
+    healthCheckPath: /api/health
+    envVars:
+      - key: BUDDY_LLM_API_KEY
+        sync: false
+      - key: BUDDY_LLM_MODEL
+        value: gpt-6.3-astra
+      - key: PYTHON_VERSION
+        value: "3.12.8"
