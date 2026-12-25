@@ -21,11 +21,11 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).parent
 DB = ROOT / "buddy.db"
-TOKEN = os.environ.get("BUDDY_TOKEN", "")
-LLM_KEY = os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
+TOKEN = os.environ.get("BUDDY_TOKEN", "").strip()
+LLM_KEY = (os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")).strip()
 LLM_ENDPOINT = os.environ.get(
-    "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses")
-LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.3-astra")
+    "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses").strip()
+LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.3-astra").strip()
 lock = threading.Lock()
 BLOCKED = {".env", "buddy.db", "server.py"}  # never served over HTTP
 
