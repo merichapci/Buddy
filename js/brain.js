@@ -58,6 +58,20 @@ export class Brain {
     // Answer personal-memory questions from stored facts, not guesses.
     const recall = this.recallPersonal(low, hi);
     if (recall) return recall;
+    // Keep explicit memory controls local and predictable.
+    m = text.match(/^forget\s+(?:that\s+)?(.+)/i);
+    if (m) {
+      const hits = this.m.search(m[1], 1);
+      if (hits.length) { this.m.remove(hits[0].memory.id);
+        return \`Forgotten: “\${hits[0].memory.text}”. It's gone from my memory.\`; }
+      return "I couldn't find a matching memory to forget — check the Memory tab.";
+    }
+    if (/what do you remember|what.*know about me/.test(low)) {
+      const all = this.m.data.memories;
+      if (!all.length) return "Nothing yet — teach me with “remember that …”.";
+      return \`Here's what I have stored (\${all.length}):\n\` +
+        all.slice(-12).map(x => \`• [\${x.kind}] \${x.text}\`).join("\n");
+    }
     // Normal conversation goes to a real language model before local canned replies.
     if (this.mode === "llm") {
       try { return await this.askLLM(text, ctx); }
@@ -66,16 +80,6 @@ export class Brain {
       const aiReply = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
       if (aiReply) return aiReply;
     }
-    m = text.match(/^forget\s+(?:that\s+)?(.+)/i);
-    if (m) { const hits = this.m.search(m[1], 1);
-      if (hits.length) { this.m.remove(hits[0].memory.id);
-        return `Forgotten: “${hits[0].memory.text}”. It's gone from my memory.`; }
-      return "I couldn't find a matching memory to forget — check the Memory tab."; }
-    if (/what do you remember|what.*know about me/.test(low)) {
-      const all = this.m.data.memories;
-      if (!all.length) return "Nothing yet — I'm a blank (but very shiny) slate. Teach me: “remember that …”.";
-      return `Here's what I genuinely have stored (${all.length}):\n` +
-        all.slice(-12).map(x => `• [${x.kind}] ${x.text}`).join("\n"); }
     if (/reflect/.test(low)) return "🧠 Reflection: " + this.e.reflect();
     if (/learn next|knowledge gap|what should you learn/.test(low))
       return "Here's where I could grow:\n• " + this.e.gaps().join("\n• ");
