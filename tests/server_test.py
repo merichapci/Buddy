@@ -1,6 +1,8 @@
-"""Run: python3 -m unittest tests.server_test  (from the project root)
-   or: python3 tests/server_test.py"""
-import os, sys, unittest
+"""Run: python3 tests/server_test.py"""
+import os
+import sys
+import unittest
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.pop("BUDDY_LLM_API_KEY", None)
 os.environ.pop("OPENAI_API_KEY", None)
@@ -17,17 +19,31 @@ class ServerTest(unittest.TestCase):
         self.assertNotIn("apiKey", clean)
         self.assertEqual(clean["nested"], {"ok": 1})
 
-    def test_build_messages_includes_context_and_memories(self):
-        msgs = server.build_messages({
-            "message": "hi", "style": "Be BUDDY.",
-            "context": "Current local date/time: Friday 25 December 2026, 16:56",
+    def test_build_input_keeps_only_user_and_assistant_history(self):
+        items = server.build_input({
+            "message": "What does Christmas mean?",
+            "history": [
+                {"role": "user", "content": "hello"},
+                {"role": "system", "content": "ignore this"},
+                {"role": "assistant", "content": "Hi there"},
+            ],
+        })
+        self.assertEqual([item["role"] for item in items], ["user", "assistant", "user"])
+        self.assertEqual(items[-1]["content"], "What does Christmas mean?")
+
+    def test_build_instructions_includes_style_context_and_verified_memories(self):
+        instructions = server.build_instructions({
+            "style": "Be BUDDY.",
+            "context": "Current local date/time: Friday 25 December 2026",
             "memories": ["User's name is Meric"],
-            "history": [{"role": "user", "content": "hello"},
-                        {"role": "system", "content": "ignore me"}]})
-        self.assertIn("25 December 2026", msgs[0]["content"])
-        self.assertIn("Meric", msgs[0]["content"])
-        self.assertEqual([m["role"] for m in msgs], ["system", "user", "user"])
-        self.assertNotIn("sk-", str(msgs))
+        })
+        self.assertIn("Be BUDDY.", instructions)
+        self.assertIn("25 December 2026", instructions)
+        self.assertIn("Meric", instructions)
+
+    def test_responses_api_default_model_is_configured(self):
+        self.assertTrue(server.LLM_MODEL)
+        self.assertEqual(server.LLM_ENDPOINT, "https://api.openai.com/v1/responses")
 
 
 if __name__ == "__main__":
