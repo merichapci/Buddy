@@ -85,7 +85,7 @@ export class Brain {
       try { return await this.askLLM(text, ctx, attachments); }
       catch (e) {
         this.lastAiError = e.message;
-        return "I couldn't reach my advanced AI brain just now, so I won't make up an answer or send you to an unrelated source. Please check the server/API connection and try again. 🤖";
+        return "AI connection error: " + e.message + ". Check the Railway API settings, then try again. 🤖";
       }
     } else {
       const aiReply = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
