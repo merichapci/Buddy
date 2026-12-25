@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """BUDDY AI server. API credentials remain in environment variables."""
-import json, os, sqlite3, threading, urllib.request, urllib.error, base64
+import json, os, sqlite3, threading, urllib.request, urllib.error, base64\nfrom contextlib import closing
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -197,7 +197,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ("/api/state", "/api/backup"):
             if not self._auth_ok():
                 return self._json({"error": "unauthorized"}, 401)
-            with LOCK, db() as conn:
+            with LOCK, closing(db()) as conn:
                 row = conn.execute("SELECT json FROM state WHERE id=1").fetchone()
                 if path == "/api/backup":
                     if row:
