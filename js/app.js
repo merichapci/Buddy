@@ -179,7 +179,7 @@ async function brainStatus() { await brain.detectServerBrain();
     ? `● LLM brain live (${brain.model})` : "● free AI brain + live knowledge";
   $("#apiState").textContent = brain.mode === "llm"
     ? `Advanced brain live via the server (${brain.model}). Relevant memories + live time/location context are sent with each message; the key stays on the server.`
-    : "Free AI brain active (no key needed): real AI replies, built-in knowledge, live Wikipedia lookup, memory, clock and location. Free tier allows about 1 AI reply per 45 seconds; between those, BUDDY uses his knowledge brain."; }
+    : "Local brain active: memory, clock, built-in knowledge and basic chat. Connect an AI provider for stronger general answers. If the provider is unavailable, BUDDY will say so rather than guess."; }
 // ---- Boot ----
 document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
 const groqInput = $("#groqKey");
