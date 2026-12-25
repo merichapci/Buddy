@@ -43,7 +43,9 @@ export class Memory {
       };
       const merged = {
         ...server, ...this.data,
-        memories: mergeById(this.data.memories, server.memories),
+        deletedMemoryIds: [...new Set([...(server.deletedMemoryIds || []), ...(this.data.deletedMemoryIds || [])])],
+        memories: mergeById(this.data.memories, server.memories).filter(m =>
+          ![...(server.deletedMemoryIds || []), ...(this.data.deletedMemoryIds || [])].includes(m.id)),
         conversations: mergeById(this.data.conversations, server.conversations),
         reflections: mergeById(this.data.reflections, server.reflections),
         feedback: mergeById(this.data.feedback, server.feedback),
