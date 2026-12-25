@@ -1,10 +1,10 @@
 // BUDDY AI front-end wiring: views, chat, dashboards, settings.
-import { Memory } from "./memory.js?v=21";
-import { Personality } from "./personality.js?v=21";
-import { Evolution } from "./evolution.js?v=21";
-import { Brain } from "./brain.js?v=25";
-import { Voice } from "./voice.js?v=21";
-import { nowContext, LocationTracker, describeLocation } from "./context.js?v=21";
+import { Memory } from "./memory.js?v=26";
+import { Personality } from "./personality.js?v=26";
+import { Evolution } from "./evolution.js?v=26";
+import { Brain } from "./brain.js?v=26";
+import { Voice } from "./voice.js?v=26";
+import { nowContext, LocationTracker, describeLocation } from "./context.js?v=26";
 localStorage.removeItem("buddy-api"); // legacy: keys must never live in the browser
 const $ = s => document.querySelector(s);
 const memory = new Memory();
@@ -217,16 +217,16 @@ $("#voiceTest").onclick = () => voice.speak(
   "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
 async function brainStatus() { await brain.detectServerBrain();
   const state = brain.serverStatus || {};
-  $("#status").textContent = brain.mode === "llm" ? `● OpenAI brain live (${brain.model})` : "● OpenAI brain not connected";
+  $("#status").textContent = brain.mode === "llm" ? `● AI provider live (${brain.model})` : "● AI provider not connected";
   $("#apiState").textContent = brain.mode === "llm"
-    ? `OpenAI is connected through Railway (${brain.model}). Your API key stays on the server.`
+    ? `Your AI provider is connected through Railway (${brain.model}). Your API key stays on the server.`
     : state.setup === "missing_api_key"
-      ? "Railway is running, but it cannot see BUDDY_LLM_API_KEY. In Railway → your BUDDY service → Variables, add the variable name BUDDY_LLM_API_KEY and paste your OpenAI API key as its value, then redeploy."
+      ? "Railway is running, but it cannot see BUDDY_LLM_API_KEY. In Railway → your BUDDY service → Variables, add the variable name BUDDY_LLM_API_KEY and paste your provider API key as its value, then redeploy."
       : state.setup === "missing_token"
-        ? "The OpenAI key is configured, but BUDDY_TOKEN is missing in Railway. Add BUDDY_TOKEN in Railway Variables and redeploy."
+        ? "The AI provider key is configured, but BUDDY_TOKEN is missing in Railway. Add BUDDY_TOKEN in Railway Variables and redeploy."
         : state.setup === "unreachable"
           ? "BUDDY cannot reach its Railway server. Check that the Railway deployment is active."
-          : "The OpenAI brain is not connected. Check Railway Variables and deployment."; }
+          : "The AI provider is not connected. Check Railway Variables and deployment."; }
 // ---- Boot ----
 document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
 brainStatus(); renderMemory(); renderMind();
