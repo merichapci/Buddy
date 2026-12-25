@@ -29,7 +29,11 @@ export class Brain {
   get mode() { return this.serverBrain ? "llm" : "local"; }
   async detectServerBrain() {
     try { const r = await fetch("/api/health"); if (!r.ok) return false;
-      const h = await r.json(); this.serverBrain = h.brain === "llm";
+      const h = await r.json();
+      if (h.brain === "llm" && h.auth_required && !getServerToken(true)) {
+        this.serverBrain = false; this.model = null; return false;
+      }
+      this.serverBrain = h.brain === "llm";
       this.model = h.model || null; return this.serverBrain;
     } catch { this.serverBrain = false; return false; } }
 
