@@ -6,8 +6,8 @@ optional LLM brain. The API key lives ONLY in this process's environment:
 
     BUDDY_LLM_API_KEY=sk-... python3 server.py
 
-Optional: BUDDY_LLM_ENDPOINT (default OpenAI chat completions URL),
-BUDDY_LLM_MODEL (default gpt-4o-mini), PORT, BUDDY_TOKEN (shared token for
+Optional: BUDDY_LLM_ENDPOINT (default OpenAI Responses API URL),
+BUDDY_LLM_MODEL (default gpt-6.2-sol), PORT, BUDDY_TOKEN (shared token for
 /api/*; the bundled UI is for localhost — add HTTPS + real auth before
 exposing it to a network). Without a key, /api/chat returns 503 and the
 browser falls back to BUDDY's built-in offline brain.
@@ -25,7 +25,7 @@ TOKEN = os.environ.get("BUDDY_TOKEN", "")
 LLM_KEY = os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 LLM_ENDPOINT = os.environ.get(
     "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/chat/completions")
-LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-4o-mini")
+LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.2-sol")
 lock = threading.Lock()
 BLOCKED = {".env", "buddy.db", "server.py"}  # never served over HTTP
 
@@ -44,35 +44,54 @@ def scrub(obj):
     return obj
 
 
-def build_messages(payload):
-    """Assemble the LLM prompt. Context (time/location) and memories are
-    supplied by the browser; the key is added server-side only."""
-    style = str(payload.get("style", ""))[:2000]
-    context = str(payload.get("context", ""))[:2000]
-    memories = [str(m)[:500] for m in payload.get("memories", [])[:8]]
-    system = style or "You are BUDDY, a friendly robot companion."
-    if context:
-        system += "\nLive context (trust this for time/date/location):\n" + context
-    if memories:
-        system += ("\nVerified memories about the user (use only these; "
-                   "never invent others):\n" + "\n".join("- " + m for m in memories))
-    msgs = [{"role": "system", "content": system}]
+def build_input(payload):
+    """Build Responses API input; the API key never leaves this server."""
+    items = []
     for h in payload.get("history", [])[-10:]:
         if isinstance(h, dict) and h.get("role") in ("user", "assistant"):
-            msgs.append({"role": h["role"], "content": str(h.get("content", ""))[:4000]})
-    msgs.append({"role": "user", "content": str(payload.get("message", ""))[:8000]})
-    return msgs
+            items.append({"role": h["role"], "content": str(h.get("content", ""))[:4000]})
+    items.append({"role": "user", "content": str(payload.get("message", ""))[:8000]})
+    return items
+
+
+def build_instructions(payload):
+    style = str(payload.get("style", ""))[:5000]
+    context = str(payload.get("context", ""))[:2000]
+    memories = [str(m)[:500] for m in payload.get("memories", [])[:8]]
+    instructions = style or "You are BUDDY, a clever, warm robot companion."
+    if context:
+        instructions += "\\nLive context (trust this for time/date/location):\\n" + context
+    if memories:
+        instructions += ("\\nVerified memories about the user (use only these; "
+                         "never invent others):\\n" + "\\n".join("- " + m for m in memories))
+    return instructions
 
 
 def call_llm(payload):
-    body = json.dumps({"model": LLM_MODEL,
-                       "messages": build_messages(payload)}).encode()
+    body = json.dumps({
+        "model": LLM_MODEL,
+        "instructions": build_instructions(payload),
+        "input": build_input(payload),
+        "reasoning": {"effort": "medium"},
+        "max_output_tokens": 1200
+    }).encode()
     req = urllib.request.Request(LLM_ENDPOINT, data=body, headers={
         "Content-Type": "application/json",
         "Authorization": "Bearer " + LLM_KEY})
-    with urllib.request.urlopen(req, timeout=60) as r:
+    with urllib.request.urlopen(req, timeout=90) as r:
         data = json.loads(r.read())
-    return data["choices"][0]["message"]["content"].strip()
+    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
+        return data["output_text"].strip()
+    parts = []
+    for item in data.get("output", []):
+        if item.get("type") == "message":
+            for content in item.get("content", []):
+                if content.get("type") == "output_text" and content.get("text"):
+                    parts.append(content["text"])
+    answer = "\\n".join(parts).strip()
+    if not answer:
+        raise ValueError("OpenAI returned no text output")
+    return answer
 
 
 def db():
