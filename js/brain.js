@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=16";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=17";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function recentHistory(memory, text, limit) {
   const items = [...(memory.data.conversations || [])];
