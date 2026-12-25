@@ -136,7 +136,7 @@ class Handler(SimpleHTTPRequestHandler):
         super().__init__(*a, directory=str(ROOT), **kw)
 
     def _auth_ok(self):
-        return not TOKEN or self.headers.get("X-Buddy-Token") == TOKEN
+        return bool(TOKEN) and self.headers.get("X-Buddy-Token") == TOKEN
 
     def _json(self, obj, code=200):
         body = json.dumps(obj).encode()
@@ -156,7 +156,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/health":
             return self._json({"ok": True, "app": "BUDDY AI",
                                "brain": "llm" if llm_configured() else "local",
-                               "model": LLM_MODEL if llm_configured() else None})
+                               "model": LLM_MODEL if llm_configured() else None,
+                               "auth_required": True, "token_configured": bool(TOKEN)})
         if path in ("/api/state", "/api/backup"):
             if not self._auth_ok(): return self._json({"error": "unauthorized"}, 401)
             with lock, db() as c:
