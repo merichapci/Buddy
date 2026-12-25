@@ -17,8 +17,11 @@ export class Memory {
   }
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.data));
-    fetch("/api/state", { method: "PUT", headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(this.data) }).catch(() => {});
+    const snapshot = JSON.stringify(this.data);
+    this.syncQueue = (this.syncQueue || Promise.resolve()).catch(() => {}).then(() =>
+      fetch("/api/state", { method: "PUT",
+        headers: authHeaders({ "Content-Type": "application/json" }), body: snapshot })
+    ).catch(() => {});
   }
   async syncFromServer() {
     if (this.syncing) return;
@@ -133,6 +136,7 @@ export class Memory {
     this.wiping = true;
     let serverCleared = false;
     try {
+      await (this.syncQueue || Promise.resolve());
       const r = await fetch("/api/state", { method: "DELETE", headers: authHeaders() });
       serverCleared = r.ok;
     } catch {}
