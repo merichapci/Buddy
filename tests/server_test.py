@@ -29,7 +29,36 @@ class ServerTest(unittest.TestCase):
             ],
         })
         self.assertEqual([item["role"] for item in items], ["user", "assistant", "user"])
-        self.assertEqual(items[-1]["content"], "What does Christmas mean?")
+        self.assertEqual(items[-1]["content"], [
+            {"type": "input_text", "text": "What does Christmas mean?"}
+        ])
+
+    def test_build_input_includes_image_and_pdf(self):
+        import base64
+        png = "data:image/png;base64," + base64.b64encode(b"fake-image").decode()
+        pdf = "data:application/pdf;base64," + base64.b64encode(b"fake-pdf").decode()
+        items = server.build_input({
+            "message": "What is in these?",
+            "attachments": [
+                {"name": "photo.png", "type": "image/png", "data": png},
+                {"name": "notes.pdf", "type": "application/pdf", "data": pdf},
+            ],
+        })
+        content = items[-1]["content"]
+        self.assertEqual(content[1]["type"], "input_image")
+        self.assertEqual(content[2]["type"], "input_file")
+        self.assertEqual(content[2]["filename"], "notes.pdf")
+
+    def test_build_input_includes_text_file_content(self):
+        items = server.build_input({
+            "message": "Summarise this",
+            "attachments": [{"name": "notes.txt", "type": "text/plain", "text": "Important notes"}],
+        })
+        self.assertIn("Important notes", items[-1]["content"][1]["text"])
+
+    def test_build_input_rejects_too_many_attachments(self):
+        with self.assertRaises(ValueError):
+            server.build_input({"attachments": [{}, {}, {}, {}, {}, {}]})
 
     def test_build_instructions_includes_style_context_and_verified_memories(self):
         instructions = server.build_instructions({
