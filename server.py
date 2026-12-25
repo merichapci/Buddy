@@ -220,7 +220,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("invalid state")
         except Exception:
             return self._json({"error": "invalid state"}, 400)
-        with LOCK, db() as conn:
+        with LOCK, closing(db()) as conn:
             conn.execute("INSERT INTO state(id,json) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json",
                          (json.dumps(data),))
             conn.commit()
@@ -231,7 +231,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": "not found"}, 404)
         if not self._auth_ok():
             return self._json({"error": "unauthorized"}, 401)
-        with LOCK, db() as conn:
+        with LOCK, closing(db()) as conn:
             conn.execute("DELETE FROM state WHERE id=1")
             conn.commit()
         return self._json({"deleted": True})
