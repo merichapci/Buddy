@@ -32,7 +32,7 @@ export class Brain {
       this.model = h.model || null; return this.serverBrain;
     } catch { this.serverBrain = false; return false; } }
 
-  async reply(input, context = nowContext()) {
+  async reply(input, context = nowContext(), attachments = []) {
     const text = input.trim().replace(/[\u2018\u2019]/g, "'"), low = text.toLowerCase();
     const name = this.m.data.profile.name;
     const hi = name ? `, ${name}` : "";
@@ -72,9 +72,12 @@ export class Brain {
       return "Here's what I have stored (" + all.length + "):\n" +
         all.slice(-12).map(x => "• [" + x.kind + "] " + x.text).join("\n");
     }
+    // Attachments require a multimodal provider. Never pretend the local brain inspected them.
+    if (attachments.length && this.mode !== "llm")
+      return "I can see you've attached files, but my advanced AI connection isn't active. Connect BUDDY's server to an OpenAI API key first, then send the attachments again. I haven't inspected them yet. 🤖";
     // Normal conversation goes to a real language model before local canned replies.
     if (this.mode === "llm") {
-      try { return await this.askLLM(text, ctx); }
+      try { return await this.askLLM(text, ctx, attachments); }
       catch (e) {
         this.lastAiError = e.message;
         return "I couldn't reach my advanced AI brain just now, so I won't make up an answer or send you to an unrelated source. Please check the server/API connection and try again. 🤖";
@@ -273,12 +276,12 @@ export class Brain {
       "I'm here. We can solve something, explore a rabbit hole, or just have a chat.",
       "Give me a topic and I'll bring the curiosity. 🤖"]));
   }
-  async askLLM(text, context) {
+  async askLLM(text, context, attachments = []) {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
     const history = recentHistory(this.m, text, 10);
     const r = await fetch("/api/chat", { method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, memories, history,
+      body: JSON.stringify({ message: text, memories, history, attachments,
         style: this.p.stylePrompt(), context: formatContext(context) }) });
     if (!r.ok) { const e = await r.json().catch(() => ({}));
       throw new Error(e.error || ("HTTP " + r.status)); }
