@@ -176,4 +176,13 @@ def call_llm(payload):
         "Content-Type": "application/json", "Authorization": "Bearer " + LLM_KEY})
     with urllib.request.urlopen(req, timeout=90) as response:
         return _extract_reply(json.loads(response.read()))
+    def do_DELETE(self):
+        if urlparse(self.path).path != "/api/state":
+            return self._json({"error": "not found"}, 404)
+        if not self._auth_ok(): return self._json({"error": "unauthorized"}, 401)
+        with lock, db() as c:
+            c.execute("DELETE FROM state WHERE id=1")
+            c.commit()
+        return self._json({"deleted": True})
+
 
