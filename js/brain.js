@@ -63,14 +63,14 @@ export class Brain {
     if (m) {
       const hits = this.m.search(m[1], 1);
       if (hits.length) { this.m.remove(hits[0].memory.id);
-        return \`Forgotten: “\${hits[0].memory.text}”. It's gone from my memory.\`; }
+        return "Forgotten: “" + hits[0].memory.text + "”. It's gone from my memory."; }
       return "I couldn't find a matching memory to forget — check the Memory tab.";
     }
     if (/what do you remember|what.*know about me/.test(low)) {
       const all = this.m.data.memories;
       if (!all.length) return "Nothing yet — teach me with “remember that …”.";
-      return \`Here's what I have stored (\${all.length}):\n\` +
-        all.slice(-12).map(x => \`• [\${x.kind}] \${x.text}\`).join("\n");
+      return "Here's what I have stored (" + all.length + "):\n" +
+        all.slice(-12).map(x => "• [" + x.kind + "] " + x.text).join("\n");
     }
     // Normal conversation goes to a real language model before local canned replies.
     if (this.mode === "llm") {
