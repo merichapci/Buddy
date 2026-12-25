@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=14";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=15";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -127,6 +127,9 @@ export class Brain {
     if (/thank/.test(low)) return pick([`Any time${hi}!`, "You're welcome — happy beep. 🤖"]);
     if (/(good|great) (job|answer)|well done|you'?re (smart|clever)/.test(low))
       return "Thank you! Feedback like that literally tunes my personality settings. Keep it coming — good or bad.";
+    // --- personal recall: answer from memory BEFORE any lookup
+    const recall = this.recallPersonal(low, hi);
+    if (recall) return recall;
     // --- general knowledge: built-in science + live Wikipedia lookup
     const known = this.builtInKnowledge(low);
     if (known) return known;
@@ -142,6 +145,44 @@ export class Brain {
     if (this.mode === "llm") { try { return await this.askLLM(text, ctx); }
       catch (e) { return `⚠ My advanced brain endpoint failed (${e.message}), so here's my local answer instead. ` + this.localFallback(text); } }
     return this.localFallback(text);
+  }
+  recallPersonal(low, hi) {
+    const mems = this.m.data.memories.map(x => x.text);
+    const find = re => mems.filter(t => re.test(t)).slice(-1)[0];
+    const clean = t => t.replace(/^User('s)?\s+/i, "").replace(/^is\s+/i, "");
+    if (/how tall am i|my height|what.*height/.test(low)) {
+      const hit = find(/\d\s*ft|height|tall/i);
+      return hit ? `You're ${clean(hit).replace(/^(height is|is)\s*/i,"")}${hi} — you told me, and it's stored in my long-term memory. 📏`
+                 : `You haven't told me your height yet${hi}. Say “I'm 6ft 2” and I'll remember it.`;
+    }
+    if (/how old am i|my age|what.*my age/.test(low)) {
+      const hit = find(/years old|age/i);
+      return hit ? `You're ${clean(hit)}${hi} — stored in my long-term memory. 🎂`
+                 : `You haven't told me your age yet${hi}. Tell me and I'll remember it.`;
+    }
+    if (/what('s| is) my name|who am i/.test(low)) {
+      const n = this.m.data.profile.name;
+      return n ? `You're ${n}, of course. I never forget a friend. 🤖`
+               : "You haven't told me your name yet — say “my name is …”.";
+    }
+    if (/where do i live|my (home|house|address)/.test(low)) {
+      const hit = find(/lives in|live in/i);
+      return hit ? `You ${clean(hit)}${hi} — that's what you told me.` : `You haven't told me where you live yet${hi}.`;
+    }
+    if (/what do i (like|love|enjoy)|my (likes|interests|hobbies)/.test(low)) {
+      const hits = mems.filter(t => /likes|loves|enjoys|favourite/i.test(t));
+      return hits.length ? `From my memory: ${hits.map(clean).join("; ")}. 💙`
+                         : `You haven't told me what you like yet${hi} — tell me and I'll remember.`;
+    }
+    if (/my favou?rite/.test(low)) {
+      const hits = mems.filter(t => /favourite/i.test(t));
+      if (hits.length) return `From my memory: ${hits.map(clean).join("; ")}. ⭐`;
+    }
+    if (/what.*my job|where do i work|what do i do( for work)?/.test(low)) {
+      const hit = find(/works as|job/i);
+      return hit ? `You ${clean(hit)}${hi}.` : `You haven't told me your job yet${hi}.`;
+    }
+    return null;
   }
   builtInKnowledge(low) {
     const KB = [
