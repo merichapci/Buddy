@@ -218,4 +218,5 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8765"))
     print(f"BUDDY AI at http://localhost:{port}  "
           f"(brain: {'LLM ' + LLM_MODEL if llm_configured() else 'local offline'})")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    host = os.environ.get("HOST", "0.0.0.0")
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
