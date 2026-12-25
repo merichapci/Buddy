@@ -24,7 +24,7 @@ DB = ROOT / "buddy.db"
 TOKEN = os.environ.get("BUDDY_TOKEN", "")
 LLM_KEY = os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
 LLM_ENDPOINT = os.environ.get(
-    "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/chat/completions")
+    "BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses")
 LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.2-sol")
 lock = threading.Lock()
 BLOCKED = {".env", "buddy.db", "server.py"}  # never served over HTTP
@@ -60,10 +60,10 @@ def build_instructions(payload):
     memories = [str(m)[:500] for m in payload.get("memories", [])[:8]]
     instructions = style or "You are BUDDY, a clever, warm robot companion."
     if context:
-        instructions += "\\nLive context (trust this for time/date/location):\\n" + context
+        instructions += "\nLive context (trust this for time/date/location):\n" + context
     if memories:
-        instructions += ("\\nVerified memories about the user (use only these; "
-                         "never invent others):\\n" + "\\n".join("- " + m for m in memories))
+        instructions += ("\nVerified memories about the user (use only these; "
+                         "never invent others):\n" + "\n".join("- " + m for m in memories))
     return instructions
 
 
@@ -88,7 +88,7 @@ def call_llm(payload):
             for content in item.get("content", []):
                 if content.get("type") == "output_text" and content.get("text"):
                     parts.append(content["text"])
-    answer = "\\n".join(parts).strip()
+    answer = "\n".join(parts).strip()
     if not answer:
         raise ValueError("OpenAI returned no text output")
     return answer
