@@ -38,14 +38,12 @@ Voice recognition needs Chrome or Edge and microphone permission.
 
 ## Advanced brain (optional, server-side key)
 
-For open-ended LLM reasoning, give the **server** your own API key via the
-environment — it is never typed into the browser, stored in localStorage,
-included in exports, or present in this source code:
+For OpenAI-powered conversation and reasoning, give the **server** your API key via its environment. BUDDY now uses the OpenAI Responses API with GPT-6.2 Sol by default. The key is never typed into the browser, stored in localStorage, included in exports, or present in this source code:
 
 ```bash
 export BUDDY_LLM_API_KEY=sk-your-own-key      # required for LLM tier
-export BUDDY_LLM_MODEL=gpt-4o-mini            # optional
-export BUDDY_LLM_ENDPOINT=https://api.openai.com/v1/chat/completions  # optional, any OpenAI-compatible API
+export BUDDY_LLM_MODEL=gpt-6.2-sol            # optional
+export BUDDY_LLM_ENDPOINT=https://api.openai.com/v1/responses  # optional, any OpenAI-compatible API
 python3 server.py
 ```
 
