@@ -88,16 +88,13 @@
   <p class="muted">Wake word uses your browser’s speech recognition and only runs after you switch it on and grant microphone permission. It is not always-on in the background.</p></div>
  <div class="card"><h3>AI brain</h3>
   <p class="muted">BUDDY can chat locally, or use a connected AI provider for stronger answers. The advanced server brain is also required to inspect uploaded images and PDFs.</p>
-  <p class="muted">Want him smarter and faster with no waiting? Get a free Groq key (no card) at <b>console.groq.com</b> → API Keys → Create, then paste it here. It is stored only on this device, never in GitHub, exports or chat. Never share it with anyone.</p>
-  <label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" autocomplete="off"></label>
-  <div class="row"><button id="groqSave" class="primary">Save key on this device</button>
-  <button id="groqClear">Remove key</button></div>
+  <p class="muted">BUDDY uses your OpenAI API key securely on Railway. No Groq key is needed.</p>
   <p id="apiState" class="muted">Checking brain…</p></div>
  <div class="card"><h3>Time &amp; location</h3>
   <p class="muted">BUDDY always knows your device’s local date, time and timezone. Location is off until you tap “📍 Share location” and grant browser permission; coordinates are kept in memory only, never saved or exported, and BUDDY reports coordinates rather than inventing a place name.</p>
   <p id="locState2" class="muted"></p></div> </div>
 </section>
 </main>
-<script type="module" src="js/app.js?v=24"></script>
+<script type="module" src="js/app.js?v=25"></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
 </body></html>
