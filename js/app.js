@@ -2,7 +2,7 @@
 import { Memory } from "./memory.js?v=21";
 import { Personality } from "./personality.js?v=21";
 import { Evolution } from "./evolution.js?v=21";
-import { Brain } from "./brain.js?v=24";
+import { Brain } from "./brain.js?v=25";
 import { Voice } from "./voice.js?v=21";
 import { nowContext, LocationTracker, describeLocation } from "./context.js?v=21";
 localStorage.removeItem("buddy-api"); // legacy: keys must never live in the browser
@@ -216,22 +216,19 @@ $("#voiceSel").onchange = e => { personality.t.voiceURI = e.target.value; person
 $("#voiceTest").onclick = () => voice.speak(
   "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
 async function brainStatus() { await brain.detectServerBrain();
-  $("#status").textContent = brain.mode === "llm"
-    ? `● LLM brain live (${brain.model})` : "● local brain + optional AI";
+  const state = brain.serverStatus || {};
+  $("#status").textContent = brain.mode === "llm" ? `● OpenAI brain live (${brain.model})` : "● OpenAI brain not connected";
   $("#apiState").textContent = brain.mode === "llm"
-    ? `Advanced brain live via the server (${brain.model}). Relevant memories + live time/location context are sent with each message; the key stays on the server.`
-    : "Local brain active: memory, clock, built-in knowledge and basic chat. Connect an AI provider for stronger general answers. If the provider is unavailable, BUDDY will say so rather than guess."; }
+    ? `OpenAI is connected through Railway (${brain.model}). Your API key stays on the server.`
+    : state.setup === "missing_api_key"
+      ? "Railway is running, but it cannot see BUDDY_LLM_API_KEY. In Railway → your BUDDY service → Variables, add the variable name BUDDY_LLM_API_KEY and paste your OpenAI API key as its value, then redeploy."
+      : state.setup === "missing_token"
+        ? "The OpenAI key is configured, but BUDDY_TOKEN is missing in Railway. Add BUDDY_TOKEN in Railway Variables and redeploy."
+        : state.setup === "unreachable"
+          ? "BUDDY cannot reach its Railway server. Check that the Railway deployment is active."
+          : "The OpenAI brain is not connected. Check Railway Variables and deployment."; }
 // ---- Boot ----
 document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
-const groqInput = $("#groqKey");
-if (groqInput) {
-  groqInput.value = localStorage.getItem("buddy-groq-key") ? "••••••••••••" : "";
-  $("#groqSave").onclick = () => { const v = groqInput.value.trim();
-    if (v && !v.startsWith("•")) { localStorage.setItem("buddy-groq-key", v);
-      groqInput.value = "••••••••••••"; $("#apiState").textContent = "✅ Groq key saved on this device — BUDDY's advanced free brain is on."; } };
-  $("#groqClear").onclick = () => { localStorage.removeItem("buddy-groq-key");
-    groqInput.value = ""; $("#apiState").textContent = "Key removed. BUDDY is back on the free AI brain."; };
-}
 brainStatus(); renderMemory(); renderMind();
 const returning = memory.data.conversations.length > 0;
 const name = memory.data.profile.name;
