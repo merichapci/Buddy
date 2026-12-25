@@ -1,10 +1,10 @@
 // BUDDY AI front-end wiring: views, chat, dashboards, settings.
-import { Memory } from "./memory.js?v=17";
-import { Personality } from "./personality.js?v=17";
-import { Evolution } from "./evolution.js?v=17";
-import { Brain } from "./brain.js?v=17";
-import { Voice } from "./voice.js?v=17";
-import { nowContext, LocationTracker, describeLocation } from "./context.js?v=17";
+import { Memory } from "./memory.js?v=18";
+import { Personality } from "./personality.js?v=18";
+import { Evolution } from "./evolution.js?v=18";
+import { Brain } from "./brain.js?v=18";
+import { Voice } from "./voice.js?v=18";
+import { nowContext, LocationTracker, describeLocation } from "./context.js?v=18";
 localStorage.removeItem("buddy-api"); // legacy: keys must never live in the browser
 const $ = s => document.querySelector(s);
 const memory = new Memory();
