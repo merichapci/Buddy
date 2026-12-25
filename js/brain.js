@@ -75,7 +75,10 @@ export class Brain {
     // Normal conversation goes to a real language model before local canned replies.
     if (this.mode === "llm") {
       try { return await this.askLLM(text, ctx); }
-      catch (e) { this.lastAiError = e.message; }
+      catch (e) {
+        this.lastAiError = e.message;
+        return "I couldn't reach my advanced AI brain just now, so I won't make up an answer or send you to an unrelated source. Please check the server/API connection and try again. 🤖";
+      }
     } else {
       const aiReply = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
       if (aiReply) return aiReply;
@@ -107,13 +110,13 @@ export class Brain {
     if (/thank/.test(low)) return pick([`Any time${hi}!`, "You're welcome — happy beep. 🤖"]);
     if (/(good|great) (job|answer)|well done|you'?re (smart|clever)/.test(low))
       return "Thank you! Feedback like that literally tunes my personality settings. Keep it coming — good or bad.";
-    // --- general knowledge: built-in science + live Wikipedia lookup
+    // General knowledge: use a relevant built-in answer or a real AI reply.
+    // Never guess a Wikipedia page from a loose keyword match. That caused
+    // questions such as "What does Christmas mean?" to return unrelated pages.
     const known = this.builtInKnowledge(low);
     if (known) return known;
-    if (/^(why|what|who|when|where|how|is|are|can|do|does|did|tell me about|explain)\b/.test(low)) {
-      const wiki = await this.wikipedia(text);
-      if (wiki) return wiki;
-    }
+    if (/\b(what|why|who|when|where|how|explain|define|meaning of|tell me about)\b/i.test(low))
+      return "I can't reach an AI answer service at the moment, and I don't want to guess or give you an unrelated result. Check that the AI provider is connected, then ask me again. 🤖";
     return this.localFallback(text);
   }
   recallPersonal(low, hi) {
@@ -245,9 +248,8 @@ export class Brain {
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
         body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [
           { role: "system", content:
-            `You are ${this.p.t.name}, a friendly, funny, curious robot companion. ` +
-            `Answer helpfully and accurately in en-GB, usually under 150 words unless asked for detail. ` +
-            `Never invent facts about the user; only use these memories: ${memories.join("; ") || "none yet"}. ` +
+            this.p.stylePrompt() +
+            ` Answer the user's exact question directly. Identify the intended meaning from the full wording and conversation, not a single keyword. Never substitute a similarly named song, album, film, book or person unless that is clearly what the user asked about. If the wording is ambiguous, ask one short clarifying question. Never invent sources, citations or facts. Use en-GB and be concise unless detail is requested. Verified user memories only: ${memories.join("; ") || "none yet"}. ` +
             formatContext(context) },
           ...history, { role: "user", content: text }] }) });
       clearTimeout(timer);
@@ -270,9 +272,8 @@ export class Brain {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: "openai", messages: [
           { role: "system", content:
-            `You are ${this.p.t.name}, a friendly, funny, curious robot companion. ` +
-            `Answer helpfully and accurately in en-GB, usually under 120 words unless asked for detail. ` +
-            `Never invent facts about the user; only use these memories: ${memories.join("; ") || "none yet"}. ` +
+            this.p.stylePrompt() +
+            ` Answer the user's exact question directly. Identify the intended meaning from the full wording and conversation, not a single keyword. Never substitute a similarly named song, album, film, book or person unless that is clearly what the user asked about. If the wording is ambiguous, ask one short clarifying question. Never invent sources, citations or facts. Use en-GB and be concise unless detail is requested. Verified user memories only: ${memories.join("; ") || "none yet"}. ` +
             formatContext(context) },
           ...history, { role: "user", content: text }] }) });
       clearTimeout(timer);
