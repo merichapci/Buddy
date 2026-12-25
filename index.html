@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071426">
-<title>BUDDY AI</title><link rel="stylesheet" href="css/styles.css?v=8">
+<title>BUDDY AI</title><link rel="stylesheet" href="css/styles.css?v=9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="mobile-web-app-capable" content="yes">
@@ -82,14 +82,18 @@
   <label>Pitch <input id="pitch" type="range" min="0.6" max="1.6" step="0.05"></label>
   <button id="voiceTest" class="primary">Test voice</button>
   <p class="muted">Wake word uses your browser’s speech recognition and only runs after you switch it on and grant microphone permission. It is not always-on in the background.</p></div>
- <div class="card"><h3>Advanced brain (optional, server-side)</h3>
-  <p class="muted">BUDDY's smart brain is live: built-in knowledge, live Wikipedia lookup, memory, clock &amp; location answers, maths, planning, reflection and chat — no key needed. For full LLM reasoning, set the key in the <b>server</b> environment and restart: <code>BUDDY_LLM_API_KEY=… python3 server.py</code> (optionally <code>BUDDY_LLM_MODEL</code> / <code>BUDDY_LLM_ENDPOINT</code>). The key never enters the browser, localStorage, exports, or this source code.</p>
+ <div class="card"><h3>AI brain</h3>
+  <p class="muted">BUDDY already has a <b>free AI brain</b> — no key, no signup. It allows about 1 AI reply per 45 seconds; between those he uses built-in knowledge and live Wikipedia lookup.</p>
+  <p class="muted">Want him smarter and faster with no waiting? Get a free Groq key (no card) at <b>console.groq.com</b> → API Keys → Create, then paste it here. It is stored only on this device, never in GitHub, exports or chat. Never share it with anyone.</p>
+  <label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" autocomplete="off"></label>
+  <div class="row"><button id="groqSave" class="primary">Save key on this device</button>
+  <button id="groqClear">Remove key</button></div>
   <p id="apiState" class="muted">Checking brain…</p></div>
  <div class="card"><h3>Time &amp; location</h3>
   <p class="muted">BUDDY always knows your device’s local date, time and timezone. Location is off until you tap “📍 Share location” and grant browser permission; coordinates are kept in memory only, never saved or exported, and BUDDY reports coordinates rather than inventing a place name.</p>
   <p id="locState2" class="muted"></p></div> </div>
 </section>
 </main>
-<script type="module" src="js/app.js?v=8"></script>
+<script type="module" src="js/app.js?v=9"></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
 </body></html>

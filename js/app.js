@@ -1,10 +1,10 @@
 // BUDDY AI front-end wiring: views, chat, dashboards, settings.
-import { Memory } from "./memory.js?v=8";
-import { Personality } from "./personality.js?v=8";
-import { Evolution } from "./evolution.js?v=8";
-import { Brain } from "./brain.js?v=8";
-import { Voice } from "./voice.js?v=8";
-import { nowContext, LocationTracker, describeLocation } from "./context.js?v=8";
+import { Memory } from "./memory.js?v=9";
+import { Personality } from "./personality.js?v=9";
+import { Evolution } from "./evolution.js?v=9";
+import { Brain } from "./brain.js?v=9";
+import { Voice } from "./voice.js?v=9";
+import { nowContext, LocationTracker, describeLocation } from "./context.js?v=9";
 localStorage.removeItem("buddy-api"); // legacy: keys must never live in the browser
 const $ = s => document.querySelector(s);
 const memory = new Memory();
@@ -176,12 +176,21 @@ $("#voiceTest").onclick = () => voice.speak(
   "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
 async function brainStatus() { await brain.detectServerBrain();
   $("#status").textContent = brain.mode === "llm"
-    ? `● LLM brain live (${brain.model})` : "● smart brain + live knowledge";
+    ? `● LLM brain live (${brain.model})` : "● free AI brain + live knowledge";
   $("#apiState").textContent = brain.mode === "llm"
     ? `Advanced brain live via the server (${brain.model}). Relevant memories + live time/location context are sent with each message; the key stays on the server.`
-    : "Smart brain active: built-in knowledge, live Wikipedia lookup, memory, clock and location. For full LLM reasoning, set BUDDY_LLM_API_KEY in the server environment."; }
+    : "Free AI brain active (no key needed): real AI replies, built-in knowledge, live Wikipedia lookup, memory, clock and location. Free tier allows about 1 AI reply per 45 seconds; between those, BUDDY uses his knowledge brain."; }
 // ---- Boot ----
 document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
+const groqInput = $("#groqKey");
+if (groqInput) {
+  groqInput.value = localStorage.getItem("buddy-groq-key") ? "••••••••••••" : "";
+  $("#groqSave").onclick = () => { const v = groqInput.value.trim();
+    if (v && !v.startsWith("•")) { localStorage.setItem("buddy-groq-key", v);
+      groqInput.value = "••••••••••••"; $("#apiState").textContent = "✅ Groq key saved on this device — BUDDY's advanced free brain is on."; } };
+  $("#groqClear").onclick = () => { localStorage.removeItem("buddy-groq-key");
+    groqInput.value = ""; $("#apiState").textContent = "Key removed. BUDDY is back on the free AI brain."; };
+}
 brainStatus(); renderMemory(); renderMind();
 const returning = memory.data.conversations.length > 0;
 const name = memory.data.profile.name;

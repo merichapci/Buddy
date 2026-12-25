@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=8";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=9";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -109,9 +109,13 @@ export class Brain {
     // --- general knowledge: built-in science + live Wikipedia lookup
     const known = this.builtInKnowledge(low);
     if (known) return known;
-    if (/^(why|what|who|when|where|how|tell me about|explain)\b/.test(low) && this.mode !== "llm") {
-      const wiki = await this.wikipedia(text);
-      if (wiki) return wiki;
+    if (this.mode !== "llm") {
+      const free = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
+      if (free) return free;
+      if (/^(why|what|who|when|where|how|tell me about|explain)\b/.test(low)) {
+        const wiki = await this.wikipedia(text);
+        if (wiki) return wiki;
+      }
     }
     // --- LLM tier, with retrieved memories as grounded context
     if (this.mode === "llm") { try { return await this.askLLM(text, ctx); }
@@ -189,6 +193,60 @@ export class Brain {
       if (!d.extract) return null;
       const first = d.extract.split(/(?<=\.)\s+/).slice(0, 3).join(" ");
       return `${first}\n\n(Source: Wikipedia — ask me to explain any part of that in simpler words.)`;
+    } catch { return null; }
+  }
+  async askGroq(text, context) {
+    // Optional free Groq key, stored only on the user's device.
+    try {
+      const key = localStorage.getItem("buddy-groq-key");
+      if (!key) return null;
+      const memories = this.m.search(text, 6).map(h => h.memory.text);
+      const history = (this.m.data.conversations || []).slice(-8)
+        .map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify({ model: "openai/gpt-oss-120b", messages: [
+          { role: "system", content:
+            `You are ${this.p.t.name}, a friendly, funny, curious robot companion. ` +
+            `Answer helpfully and accurately in en-GB, usually under 150 words unless asked for detail. ` +
+            `Never invent facts about the user; only use these memories: ${memories.join("; ") || "none yet"}. ` +
+            formatContext(context) },
+          ...history, { role: "user", content: text }] }) });
+      clearTimeout(timer);
+      if (!r.ok) return null;
+      const d = await r.json();
+      return d.choices?.[0]?.message?.content?.trim() || null;
+    } catch { return null; }
+  }
+  async askFreeAI(text, context) {
+    // Free keyless AI (Pollinations anonymous tier): no signup, no key.
+    // Limits: about 1 reply per 45 seconds and 100 replies/day per IP;
+    // when limited we silently fall back to knowledge lookup / local brain.
+    try {
+      const memories = this.m.search(text, 6).map(h => h.memory.text);
+      const history = (this.m.data.conversations || []).slice(-8)
+        .map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 25000);
+      const r = await fetch("https://text.pollinations.ai/openai", {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "openai", messages: [
+          { role: "system", content:
+            `You are ${this.p.t.name}, a friendly, funny, curious robot companion. ` +
+            `Answer helpfully and accurately in en-GB, usually under 120 words unless asked for detail. ` +
+            `Never invent facts about the user; only use these memories: ${memories.join("; ") || "none yet"}. ` +
+            formatContext(context) },
+          ...history, { role: "user", content: text }] }) });
+      clearTimeout(timer);
+      if (!r.ok) return null;
+      const d = await r.json();
+      const reply = d.choices?.[0]?.message?.content?.trim();
+      if (!reply || /free limit|payment required/i.test(reply)) return null;
+      return reply;
     } catch { return null; }
   }
   teach(fact) {
