@@ -298,11 +298,11 @@ export class Brain {
       return this.p.flavour(`That connects to what I remember: ` +
         hits.map(h => `“${h.memory.text}”`).join("; ") +
         `. Tell me more, or ask me to reflect / plan / explore something new.`); }
-    if (/\\b(bored|nothing to do|so boring)\\b/i.test(text))
+    if (/\b(bored|nothing to do|so boring)\b/i.test(text))
       return this.p.flavour("Boredom detected. 🚨 Right, let's fix that. I can hit you with a genuinely weird fact, start a ridiculous would-you-rather, invent a mini mystery for you to solve, or we can just have a proper chat. My vote is the mystery. 😏");
-    if (/\\b(just saying|just chatting|random thought|guess what)\\b/i.test(text))
+    if (/\b(just saying|just chatting|random thought|guess what)\b/i.test(text))
       return this.p.flavour("I'm listening. And you don't need to turn every thought into a task, you know. What's going through that head of yours?");
-    if (!/\\?\\s*$/.test(text) && text.split(/\\s+/).length >= 2)
+    if (!/\?\s*$/.test(text) && text.split(/\s+/).length >= 2)
       return this.p.flavour("I'm with you. Tell me a bit more — what's the story?");
     return this.p.flavour(pick([
       "Go on then, I'm listening. What's on your mind?",
