@@ -122,8 +122,12 @@ def call_openrouter_vision(payload):
     for h in payload.get("history", [])[-10:]:
         if isinstance(h, dict) and h.get("role") in ("user", "assistant"):
             messages.append({"role": h["role"], "content": str(h.get("content", ""))[:4000]})
+    attachments = payload.get("attachments", [])
+    if not isinstance(attachments, list) or len(attachments) > 5:
+        raise ValueError("Attach up to 5 files per message")
+    total_bytes = 0
     content = [{"type": "text", "text": str(payload.get("message", ""))[:8000]}]
-    for item in payload.get("attachments", []):
+    for item in attachments:
         if not isinstance(item, dict):
             continue
         mime = str(item.get("type", ""))
@@ -132,6 +136,12 @@ def call_openrouter_vision(payload):
             data = item.get("data", "")
             if not isinstance(data, str) or not data.startswith("data:" + mime + ";base64,"):
                 raise ValueError("Invalid image data for " + name)
+            try:
+                total_bytes += len(base64.b64decode(data.split(",", 1)[1], validate=True))
+            except Exception:
+                raise ValueError("Invalid image data for " + name)
+            if total_bytes > 25 * 1024 * 1024:
+                raise ValueError("Combined attachments exceed 25 MB")
             content.append({"type": "image_url", "image_url": {"url": data}})
         elif mime in ("text/plain", "text/markdown", "text/csv", "application/json") or name.lower().endswith((".txt", ".md", ".csv", ".json")):
             content.append({"type": "text", "text": "\n\n[File: " + name + "]\n" + str(item.get("text", ""))[:200000]})
