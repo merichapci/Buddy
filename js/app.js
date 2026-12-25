@@ -31,7 +31,7 @@ function renderAttachments() {
 fileInput.onchange = async () => {
   const selected = [...fileInput.files]; fileInput.value = "";
   for (const file of selected) {
-    const allowed = file.type.startsWith("image/") || file.type === "application/pdf" ||
+    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.type === "application/pdf" ||
       /\.(txt|md|csv|json)$/i.test(file.name);
     if (!allowed) { addMsg("buddy", "I can't read that file type yet. Please use an image, PDF, TXT, Markdown, CSV or JSON file."); continue; }
     if (file.size > 12 * 1024 * 1024) { addMsg("buddy", file.name + " is over the 12 MB per-file limit."); continue; }
@@ -96,7 +96,7 @@ async function send() {
   const attachments = pendingAttachments.slice();
   pendingAttachments = []; renderAttachments(); input.value = "";
   const shown = (text || "Please inspect these attachments.") +
-    (attachments.length ? "\\n\\nAttached: " + attachments.map(x => x.name).join(", ") : "");
+    (attachments.length ? "\n\nAttached: " + attachments.map(x => x.name).join(", ") : "");
   addMsg("user", shown); memory.log("user", shown);
   $("#thinking").hidden = false; setRobot("thinking", "Thinking…");
   await new Promise(r => setTimeout(r, 350)); // let the thinking state show
