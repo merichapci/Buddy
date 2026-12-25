@@ -1,4 +1,4 @@
-import { getServerToken, authHeaders } from "./auth.js?v=26";
+import { getServerToken, authHeaders } from "./auth.js?v=27";
 // Reasoning engine. Two tiers, clearly labelled in the UI:
 //  1) Local brain (default): memory recall, teaching/correction commands,
 //     emotion cues, safe maths, planning, reflection — works offline.
@@ -11,7 +11,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=26";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=27";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function recentHistory(memory, text, limit) {
   const items = [...(memory.data.conversations || [])];
