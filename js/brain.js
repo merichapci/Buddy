@@ -1,3 +1,4 @@
+import { getServerToken, authHeaders } from "./auth.js?v=22";
 // Reasoning engine. Two tiers, clearly labelled in the UI:
 //  1) Local brain (default): memory recall, teaching/correction commands,
 //     emotion cues, safe maths, planning, reflection — works offline.
@@ -280,7 +281,7 @@ export class Brain {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
     const history = recentHistory(this.m, text, 10);
     const r = await fetch("/api/chat", { method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ message: text, memories, history, attachments,
         style: this.p.stylePrompt(), context: formatContext(context) }) });
     if (!r.ok) { const e = await r.json().catch(() => ({}));
