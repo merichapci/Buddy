@@ -53,6 +53,17 @@ never to invent memories or location, and it cannot write memories itself —
 only your explicit “remember that…” commands do. If the provider is unreachable, BUDDY tells you clearly and does not
 substitute an unrelated Wikipedia result or pretend it answered your question. API usage may cost money with your provider.
 
+## File and picture uploads
+
+Use the **＋** button beside the chat box to attach up to five images, PDFs,
+or text-based files (TXT, Markdown, CSV and JSON). Ask BUDDY to describe an
+image, read a document, extract details or summarise it. Images and PDFs are
+sent to the configured OpenAI Responses API; text files are read by the
+browser and included with that request. Attachments are request-only and
+are not added to BUDDY's long-term memory or stored by the app. The feature
+requires the server-side OpenAI brain to be configured. Each file is limited
+to 12 MB and combined encoded attachments to 25 MB. API usage may incur charges.
+
 ## Tests
 
 ```bash
