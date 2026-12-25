@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=9";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=10";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -242,7 +242,7 @@ export class Brain {
             formatContext(context) },
           ...history, { role: "user", content: text }] }) });
       clearTimeout(timer);
-      if (!r.ok) return null;
+      if (!r.ok) { this.freeAiNote = r.status === 402 || r.status === 429 ? "limit" : "error"; return null; }
       const d = await r.json();
       const reply = d.choices?.[0]?.message?.content?.trim();
       if (!reply || /free limit|payment required/i.test(reply)) return null;
@@ -266,7 +266,9 @@ export class Brain {
         `. Tell me more, or ask me to reflect / plan / remember something new.`); }
     return this.p.flavour(pick([
       "Tell me more about that — I'm listening, and I learn from everything you share. You can also ask me a question, teach me with “remember that …”, or tap Reflect to see what I've learned.",
-      "Interesting! I don't want to invent an answer, so help me learn: tell me more, or ask me about science, history, space, animals — I can look things up live."]));
+      this.freeAiNote === "limit"
+        ? "My free AI brain is resting — the free tier only allows about 1 reply per 45 seconds, and mobile networks share that limit. Wait a minute and ask again, or add a free Groq key in Settings for no waiting. Meanwhile, ask me a science/history question and I'll look it up live."
+        : "Interesting! Tell me more — or ask me about science, history, space or animals and I'll look it up live."]));
   }
   async askLLM(text, context) {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
