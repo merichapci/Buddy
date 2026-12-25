@@ -39,7 +39,7 @@
   <div id="thinking" hidden><i></i><i></i><i></i> BUDDY is thinking…</div>
   <div id="attachments" class="attachments" aria-live="polite"></div>
   <form id="chatForm"><button type="button" id="attachBtn" class="attach-btn" title="Attach files or pictures">＋</button>
-   <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json" multiple hidden>
+   <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.txt,.md,.csv,.json" multiple hidden>
    <input id="input" autocomplete="off"
    placeholder="Ask BUDDY or attach a file / picture…">
    <button>Send ➤</button></form>
@@ -87,7 +87,7 @@
   <button id="voiceTest" class="primary">Test voice</button>
   <p class="muted">Wake word uses your browser’s speech recognition and only runs after you switch it on and grant microphone permission. It is not always-on in the background.</p></div>
  <div class="card"><h3>AI brain</h3>
-  <p class="muted">BUDDY already has a <b>free AI brain</b> — no key, no signup. It allows about 1 AI reply per 45 seconds; between those he uses built-in knowledge and live Wikipedia lookup.</p>
+  <p class="muted">BUDDY can chat locally, or use a connected AI provider for stronger answers. The advanced server brain is also required to inspect uploaded images and PDFs.</p>
   <p class="muted">Want him smarter and faster with no waiting? Get a free Groq key (no card) at <b>console.groq.com</b> → API Keys → Create, then paste it here. It is stored only on this device, never in GitHub, exports or chat. Never share it with anyone.</p>
   <label>Groq API key <input id="groqKey" type="password" placeholder="gsk_…" autocomplete="off"></label>
   <div class="row"><button id="groqSave" class="primary">Save key on this device</button>
