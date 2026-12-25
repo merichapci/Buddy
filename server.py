@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BUDDY AI server. API credentials remain in environment variables."""
-import json, os, sqlite3, threading, urllib.request, urllib.error, base64\nfrom contextlib import closing
+import json, os, sqlite3, threading, urllib.request, urllib.error, base64
+from contextlib import closing
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -184,6 +185,12 @@ class Handler(SimpleHTTPRequestHandler):
         if length < 0 or length > 35 * 1024 * 1024:
             raise ValueError("Request body is too large")
         return json.loads(self.rfile.read(length))
+
+    def do_HEAD(self):
+        path = urlparse(self.path).path
+        if Path(path).name in BLOCKED or "/." in path:
+            return self.send_error(404)
+        return super().do_HEAD()
 
     def do_GET(self):
         path = urlparse(self.path).path
