@@ -10,7 +10,7 @@ export const tokenize = s => (s.toLowerCase().match(/[a-z0-9']+/g) || []).filter
 export class Memory {
   constructor() {
     this.data = JSON.parse(localStorage.getItem(KEY) || "null") || {
-      memories: [], conversations: [], profile: {}, personality: null,
+      memories: [], deletedMemoryIds: [], conversations: [], profile: {}, personality: null,
       reflections: [], feedback: [], plans: [], created: new Date().toISOString()
     };
     this.syncFromServer();
@@ -30,35 +30,37 @@ export class Memory {
       if (!r.ok) return;
       const server = await r.json();
       if (!server || !Array.isArray(server.memories)) return;
-      const mergeById = (local = [], remote = []) => {
+      const mergeItems = (local = [], remote = []) => {
         const map = new Map();
-        [...remote, ...local].forEach(item => {
-          if (!item || !item.id) return;
-          const prior = map.get(item.id);
-          const newer = !prior || Date.parse(item.updated || item.at || item.created || 0) >=
-            Date.parse(prior.updated || prior.at || prior.created || 0);
-          if (newer) map.set(key, item);
+        [...remote, ...local].forEach((item, index) => {
+          if (!item) return;
+          const key = item.id || item.at || item.created ||
+            (item.role ? item.role + ":" + item.text : "entry:" + index);
+          const previous = map.get(key);
+          const itemTime = Date.parse(item.updated || item.at || item.created || 0) || 0;
+          const previousTime = previous ? (Date.parse(previous.updated || previous.at || previous.created || 0) || 0) : -1;
+          if (!previous || itemTime >= previousTime) map.set(key, item);
         });
         return [...map.values()];
       };
+      const deleted = [...new Set([...(server.deletedMemoryIds || []), ...(this.data.deletedMemoryIds || [])])];
       const merged = {
-        ...server, ...this.data,
-        deletedMemoryIds: [...new Set([...(server.deletedMemoryIds || []), ...(this.data.deletedMemoryIds || [])])],
-        memories: mergeById(this.data.memories, server.memories).filter(m =>
-          ![...(server.deletedMemoryIds || []), ...(this.data.deletedMemoryIds || [])].includes(m.id)),
-        conversations: mergeById(this.data.conversations, server.conversations),
-        reflections: mergeById(this.data.reflections, server.reflections),
-        feedback: mergeById(this.data.feedback, server.feedback),
-        plans: mergeById(this.data.plans, server.plans),
+        ...server, ...this.data, deletedMemoryIds: deleted,
+        memories: mergeItems(this.data.memories, server.memories).filter(m => !deleted.includes(m.id)),
+        conversations: mergeItems(this.data.conversations, server.conversations),
+        reflections: mergeItems(this.data.reflections, server.reflections),
+        feedback: mergeItems(this.data.feedback, server.feedback),
+        plans: mergeItems(this.data.plans, server.plans),
         profile: { ...(server.profile || {}), ...(this.data.profile || {}) },
         personality: { ...(server.personality || {}), ...(this.data.personality || {}) }
       };
       this.data = merged;
       localStorage.setItem(KEY, JSON.stringify(merged));
-      await fetch("/api/state", { method: "PUT",
+      const saved = await fetch("/api/state", { method: "PUT",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(merged) });
+      if (!saved.ok) throw new Error("Cloud memory sync failed");
       document.dispatchEvent(new CustomEvent("buddy:synced"));
-    } catch { /* opened as a file or server unavailable: local data remains safe */ }
+    } catch { /* local data remains available when the server is offline */ }
     finally { this.syncing = false; }
   }
