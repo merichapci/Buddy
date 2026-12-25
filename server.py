@@ -60,7 +60,7 @@ def build_input(payload):
             raise ValueError("Invalid attachment")
         name = str(item.get("name", "attachment"))[:180]
         mime = str(item.get("type", ""))
-        if mime.startswith("image/") or mime == "application/pdf":
+        if mime in ("image/jpeg", "image/png", "image/webp", "image/gif") or mime == "application/pdf":
             data = item.get("data", "")
             if not isinstance(data, str) or not data.startswith("data:" + mime + ";base64,"):
                 raise ValueError("Invalid file data for " + name)
