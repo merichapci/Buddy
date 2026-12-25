@@ -1,6 +1,6 @@
 // Continuous evolution without fake "self-retraining": consolidation,
 // reflection, gap detection, self-evaluation from explicit feedback.
-import { tokenize } from "./memory.js?v=13";
+import { tokenize } from "./memory.js?v=14";
 export class Evolution {
   constructor(memory, personality) { this.m = memory; this.p = personality; }
   stats() { const d = this.m.data;

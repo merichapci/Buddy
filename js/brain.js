@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=13";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=14";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -70,7 +70,7 @@ export class Brain {
       : /tired/.test(m[1]) ? "Rest matters — want a quick plan to recharge?"
       : "Love to hear it. What's making today good?");
     // --- height / weight / general personal statements: always acknowledge
-    m = text.match(/^i(?:'m| am)\s+(\d)\s*(?:ft|foot|feet|')\s*(\d{1,2})?\s*(?:in|inches|")?[.!]?$/i);
+    m = text.match(/\b(\d)\s*(?:ft|foot|feet)\s*(\d{1,2})?\b/i);
     if (m) { const h = `${m[1]}ft${m[2] ? " " + m[2] : ""}`;
       this.m.add(`User is ${h} tall`, "fact"); this.m.save();
       return `${h} — tall! Noted and stored in my long-term memory${hi}. I'll remember you're ${h}. 📏`; }
