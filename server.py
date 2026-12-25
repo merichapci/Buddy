@@ -77,7 +77,7 @@ def build_input(payload):
             text = str(item.get("text", ""))
             if len(text) > 200000:
                 raise ValueError(name + " is too large to process")
-            content.append({"type": "input_text", "text": "\\n\\n[File: " + name + "]\\n" + text})
+            content.append({"type": "input_text", "text": "\n\n[File: " + name + "]\n" + text})
         else:
             raise ValueError("Unsupported attachment type: " + name)
     items.append({"role": "user", "content": content})
@@ -146,7 +146,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers(); self.wfile.write(body)
 
     def _body(self):
-        return json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        length = int(self.headers.get("Content-Length", 0))
+        if length < 0 or length > 35 * 1024 * 1024:
+            raise ValueError("Request body is too large")
+        return json.loads(self.rfile.read(length))
 
     def do_GET(self):
         path = urlparse(self.path).path
