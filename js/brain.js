@@ -12,6 +12,12 @@ const JOKES = [
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
 import { nowContext, formatContext, describeLocation } from "./context.js?v=15";
 const pick = a => a[Math.floor(Math.random() * a.length)];
+function recentHistory(memory, text, limit) {
+  const items = [...(memory.data.conversations || [])];
+  const last = items.at(-1);
+  if (last?.role === "user" && last.text === text) items.pop();
+  return items.slice(-limit).map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
+}
 export class Brain {
   constructor(memory, personality, evolution) {
     this.m = memory; this.p = personality; this.e = evolution;
@@ -45,51 +51,33 @@ export class Brain {
     if (m) { this.m.data.profile.name = m[1].replace(/[.!]$/, "");
       this.m.add(`User's name is ${this.m.data.profile.name}`, "fact"); this.m.save();
       return `Lovely to meet you, ${this.m.data.profile.name}! Stored in long-term memory. 🤖`; }
-    // --- automatic learning from natural statements about the user
-    m = text.match(/\b(\d{1,3})\s*years old\b/i) || text.match(/^i(?:'m| am)\s+(\d{1,3})[.!]?$/i);
-    if (m) { this.m.add(`User is ${m[1]} years old`, "fact"); this.m.save();
-      return `${m[1]} — noted and stored in my long-term memory${hi}. I'll remember that. 🎂`; }
-    m = text.match(/^i (?:live|am living) in\s+(.+)/i);
-    if (m) { const place=m[1].replace(/[.!]$/,""); this.m.add(`User lives in ${place}`,"fact"); this.m.save();
-      return `Stored: you live in ${place}. I'll remember that${hi}. 🏠`; }
-    m = text.match(/^i (?:work as|am a|am an)\s+(.+)/i);
-    if (m && !/^\d/.test(m[1])) { const job=m[1].replace(/[.!]$/,""); this.m.add(`User works as ${job}`,"fact"); this.m.save();
-      return `Stored: you work as ${job}. Interesting — tell me more about it sometime. 💼`; }
-    m = text.match(/^my favou?rite (.+?) is\s+(.+)/i);
-    if (m) { this.m.add(`User's favourite ${m[1]} is ${m[2].replace(/[.!]$/,"")}`,"preference"); this.m.save();
-      return `Stored: your favourite ${m[1]} is ${m[2].replace(/[.!]$/,"")}. Good taste${hi}. ⭐`; }
-    m = text.match(/^i (really )?(like|love|enjoy|hate|dislike)\s+(.+)/i);
-    if (m) { const verb=m[2].toLowerCase(), thing=m[3].replace(/[.!]$/,"");
-      this.m.add(`User ${verb}s ${thing}`,"preference"); this.m.save();
-      return verb==="hate"||verb==="dislike"
-        ? `Noted — you ${verb} ${thing}. Stored, so I won't suggest it.`
-        : `Stored: you ${verb} ${thing}. I'll remember that${hi}. 💙`; }
-    m = text.match(/^i(?:'m| am) (?:feeling\s+)?(happy|sad|tired|stressed|excited|bored|hungry|ill|sick)\b/i);
-    if (m) return `Thanks for telling me${hi}. ` + (/sad|stressed|ill|sick/.test(m[1])
-      ? "I'm here with you. Want to talk, or shall I cheer you up with a joke?"
-      : /tired/.test(m[1]) ? "Rest matters — want a quick plan to recharge?"
-      : "Love to hear it. What's making today good?");
-    // --- height / weight / general personal statements: always acknowledge
-    m = text.match(/\b(\d)\s*(?:ft|foot|feet)\s*(\d{1,2})?\b/i);
-    if (m) { const h = `${m[1]}ft${m[2] ? " " + m[2] : ""}`;
-      this.m.add(`User is ${h} tall`, "fact"); this.m.save();
-      return `${h} — tall! Noted and stored in my long-term memory${hi}. I'll remember you're ${h}. 📏`; }
-    m = text.match(/^i(?:'m| am| weigh)\s+(\d+(?:\.\d+)?)\s*(kg|kilos|stone|st|lbs|pounds)[.!]?$/i);
-    if (m) { this.m.add(`User weighs ${m[1]} ${m[2]}`, "fact"); this.m.save();
-      return `Got it — ${m[1]} ${m[2]}. Stored in my long-term memory${hi}. ⚖️`; }
-    m = text.match(/^my (.+?) is\s+(.+)/i);
-    if (m && !/favou?rite/i.test(m[1])) { const fact=`User's ${m[1]} is ${m[2].replace(/[.!]$/,"")}`;
-      this.m.add(fact,"fact"); this.m.save();
-      return `Got it — your ${m[1]} is ${m[2].replace(/[.!]$/,"")}. Stored in my long-term memory${hi}. ✅`; }
-    m = text.match(/^i(?:'ve| have)\s+(.+)/i);
-    if (m && !/^(a|an|the)?\s*(question|idea)\b/i.test(m[1])) {
-      this.m.add(`User has ${m[1].replace(/[.!]$/,"")}`,"fact"); this.m.save();
-      return `Got it — you have ${m[1].replace(/[.!]$/,"")}. I've stored that in my long-term memory${hi}. ✅`; }
-    m = text.match(/^i(?:'m| am)\s+(.+)/i);
-    if (m && !/\?$/.test(text) && m[1].split(/\s+/).length <= 8 &&
-        !/^(happy|sad|tired|stressed|excited|bored|hungry|ill|sick|feeling)\b/i.test(m[1])) {
-      this.m.add(`User is ${m[1].replace(/[.!]$/,"")}`,"fact"); this.m.save();
-      return `Got it — you're ${m[1].replace(/[.!]$/,"")}. Stored in my long-term memory${hi}. Tell me more about yourself! 🤖`; }
+    // Explicit local commands stay deterministic; ordinary conversation goes to AI first.
+    if (/what do you remember|what.*know about me/.test(low)) {
+      const all = this.m.data.memories;
+      if (!all.length) return "Nothing yet — I'm a blank (but very shiny) slate. Teach me: “remember that …”.";
+      return `Here's what I genuinely have stored (${all.length}):\\n` + all.slice(-12).map(x => `• [${x.kind}] ${x.text}`).join("\\n");
+    }
+    if (/^forget\\s+/.test(low)) {
+      const phrase = text.replace(/^forget\\s+(?:that\\s+)?/i, "");
+      const hits = this.m.search(phrase, 1);
+      if (hits.length) { this.m.remove(hits[0].memory.id); return `Removed from BUDDY's memory: “${hits[0].memory.text}”.`; }
+      return "I couldn't find a matching memory — check the Memory tab.";
+    }
+    if (/reflect/.test(low)) return "🧠 Reflection: " + this.e.reflect();
+    if (/learn next|knowledge gap|what should you learn/.test(low)) return "Here's where I could grow:\\n• " + this.e.gaps().join("\\n• ");
+    if (/joke|make me laugh|funny/.test(low)) return pick(JOKES);
+    if (/^(hi|hello|hey|yo)\\b/.test(low)) return pick([`Hello${hi}! Great to see you.`, `Hey${hi}! Circuits warm, curiosity high.`]) + (this.m.data.memories.length ? ` I remember ${this.m.data.memories.length} things about our chats so far.` : " Teach me something about you?");
+    if (/who are you|your name/.test(low)) return `I'm ${this.p.t.name}, your robot companion. I remember what you teach me, reflect on it, and get more personal over time. I don't retrain my underlying model — my growth is memory + personality, honestly labelled.`;
+    if (/thank/.test(low)) return pick([`Any time${hi}!`, "You're welcome — happy beep. 🤖"]);
+
+    // AI-first: normal conversation is handled by the model before local fallbacks.
+    if (this.mode === "llm") {
+      try { return await this.askLLM(text, ctx); }
+      catch (e) { this.lastAiError = e.message; }
+    } else {
+      const aiReply = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
+      if (aiReply) return aiReply;
+    }
     m = text.match(/^forget\s+(?:that\s+)?(.+)/i);
     if (m) { const hits = this.m.search(m[1], 1);
       if (hits.length) { this.m.remove(hits[0].memory.id);
@@ -133,17 +121,10 @@ export class Brain {
     // --- general knowledge: built-in science + live Wikipedia lookup
     const known = this.builtInKnowledge(low);
     if (known) return known;
-    if (this.mode !== "llm") {
-      const free = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
-      if (free) return free;
-      if (/^(why|what|who|when|where|how|is|are|can|do|does|did|tell me about|explain)\b/.test(low)) {
-        const wiki = await this.wikipedia(text);
-        if (wiki) return wiki;
-      }
+    if (/^(why|what|who|when|where|how|is|are|can|do|does|did|tell me about|explain)\\b/.test(low)) {
+      const wiki = await this.wikipedia(text);
+      if (wiki) return wiki;
     }
-    // --- LLM tier, with retrieved memories as grounded context
-    if (this.mode === "llm") { try { return await this.askLLM(text, ctx); }
-      catch (e) { return `⚠ My advanced brain endpoint failed (${e.message}), so here's my local answer instead. ` + this.localFallback(text); } }
     return this.localFallback(text);
   }
   recallPersonal(low, hi) {
@@ -267,8 +248,7 @@ export class Brain {
       const key = localStorage.getItem("buddy-groq-key");
       if (!key) return null;
       const memories = this.m.search(text, 6).map(h => h.memory.text);
-      const history = (this.m.data.conversations || []).slice(-8)
-        .map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
+      const history = recentHistory(this.m, text, 8);
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 25000);
       const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -340,8 +320,7 @@ export class Brain {
   }
   async askLLM(text, context) {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
-    const history = this.m.data.conversations.slice(-10)
-      .map(x => ({ role: x.role === "user" ? "user" : "assistant", content: x.text }));
+    const history = recentHistory(this.m, text, 10);
     const r = await fetch("/api/chat", { method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: text, memories, history,
