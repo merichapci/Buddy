@@ -29,7 +29,7 @@ export class Brain {
     const hi = name ? `, ${name}` : "";
     const ctx = context;
     // --- live clock / calendar / location (answered locally, never guessed)
-    if (/what time|current time|time is it|what.*date|what day|today'?s date/.test(low))
+    if (/what time|current time|time is it|tell me the time|know the time|what.*date|what day|today'?s date|what is today/.test(low))
       return `It's ${ctx.localTime} on ${ctx.weekday} ${ctx.localDate} (${ctx.timezone})${hi}. My clock is synced to your device, so that's exact, not a guess. 🕐`;
     if (/time ?zone|where.*time/.test(low))
       return `Your timezone is ${ctx.timezone}, and it's currently ${ctx.localTime} there.`;
@@ -82,10 +82,56 @@ export class Brain {
     if (/thank/.test(low)) return pick([`Any time${hi}!`, "You're welcome — happy beep. 🤖"]);
     if (/(good|great) (job|answer)|well done|you'?re (smart|clever)/.test(low))
       return "Thank you! Feedback like that literally tunes my personality settings. Keep it coming — good or bad.";
+    // --- general knowledge: built-in science + live Wikipedia lookup
+    const known = this.builtInKnowledge(low);
+    if (known) return known;
+    if (/^(why|what|who|when|where|how|tell me about|explain)\b/.test(low) && this.mode !== "llm") {
+      const wiki = await this.wikipedia(text);
+      if (wiki) return wiki;
+    }
     // --- LLM tier, with retrieved memories as grounded context
     if (this.mode === "llm") { try { return await this.askLLM(text, ctx); }
       catch (e) { return `⚠ My advanced brain endpoint failed (${e.message}), so here's my local answer instead. ` + this.localFallback(text); } }
     return this.localFallback(text);
+  }
+  builtInKnowledge(low) {
+    const KB = [
+      [/why is the sky blue|sky.*blue/, "The sky looks blue because of Rayleigh scattering. Sunlight looks white but is made of many colours. As it passes through the air, tiny air molecules scatter short blue wavelengths much more strongly than other colours, so blue light reaches your eyes from all over the sky. At sunset the light travels through more air, the blue gets scattered away, and the reds and oranges that remain give you those colours. 🌤️"],
+      [/why is the grass green|grass.*green/, "Grass is green because of chlorophyll, the pigment plants use for photosynthesis. Chlorophyll absorbs red and blue light to make food from sunlight, water and carbon dioxide, and reflects green light — which is the colour your eyes see. 🌱"],
+      [/what is gravity|why.*fall.*down/, "Gravity is the attraction between objects with mass. Earth's huge mass pulls everything towards its centre, which is why things fall down and why you stay on the ground. Einstein described it more deeply as mass curving spacetime, and objects following those curves. 🌍"],
+      [/why is the sea (blue|salty)|ocean.*salty/, "The sea is salty because rivers wash tiny amounts of dissolved minerals and salts out of rocks into the ocean. Water evaporates back into the sky, but the salt stays behind, so over billions of years the ocean has become salty. 🌊"],
+      [/why.*moon.*change|phases of the moon/, "The Moon doesn't change shape — we see different parts of its sunlit half as it orbits Earth over about 29.5 days. That cycle gives us new moon, crescent, half, gibbous and full moon. 🌙"],
+      [/what is photosynthesis/, "Photosynthesis is how plants make food: they use sunlight, water and carbon dioxide to produce glucose (sugar) for energy, releasing oxygen as a by-product. It's why forests matter so much for the air we breathe. 🌿"],
+      [/how many (planets|continents)/, "There are eight planets in our solar system: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune. Earth has seven continents: Africa, Antarctica, Asia, Europe, North America, Oceania/Australia and South America."],
+      [/speed of light/, "Light travels at about 299,792 kilometres per second in a vacuum — roughly 186,282 miles per second. Nothing with mass can reach that speed. ⚡"],
+      [/capital of (france|england|the uk|united kingdom)/, "The capital of France is Paris, and the capital of the United Kingdom (and England) is London."],
+      [/who wrote (hamlet|romeo)/, "William Shakespeare wrote Hamlet and Romeo and Juliet, in the late 1500s to early 1600s."],
+      [/what is (ai|artificial intelligence)/, "Artificial intelligence is software that can do tasks that normally need human intelligence — understanding language, recognising patterns, reasoning and learning from data. I'm a small example: memory, personality and reasoning, growing as you teach me. 🤖"],
+      [/why do we sleep|why.*sleep/, "We sleep so the brain and body can repair and reset. During sleep your brain clears waste products, strengthens memories from the day, and balances hormones that control hunger, growth and mood. Adults generally need 7–9 hours; without it, concentration, mood and health all suffer. 😴"],
+      [/why.*dream/, "Dreaming happens mostly in REM sleep. Scientists think dreams help the brain process emotions and memories, test scenarios, and make connections between experiences — a kind of overnight mental housekeeping."],
+      [/how does (the )?internet work/, "The internet is a global network of computers linked by cables, fibre and wireless signals. When you open a page, your device asks a server for it using agreed rules (protocols like TCP/IP and HTTPS), and the data travels back in small packets that get reassembled on your screen. 🌐"],
+    ];
+    for (const [re, ans] of KB) if (re.test(low)) return ans;
+    return null;
+  }
+  async wikipedia(text) {
+    try {
+      const topic = text.replace(/^(why|what|who|when|where|how)( is| are| was| were| does| do| did)?\s+/i, "")
+        .replace(/^(tell me about|explain)\s+/i, "").replace(/^(invented|discovered|created|wrote|painted|built)\s+(the\s+|a\s+|an\s+)?/i, "").replace(/^(a|an|the)\s+/i, "").replace(/[?.!]+$/, "").trim();
+      if (!topic || topic.length < 3) return null;
+      const query = /^(we|you|i|it|they|he|she|do|does|did|is|are)\b/i.test(topic)
+        ? text.replace(/[?.!]+$/, "") : topic;
+      const search = await fetch("https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=" + encodeURIComponent(query));
+      if (!search.ok) return null;
+      const [, titles] = await search.json();
+      if (!titles || !titles[0]) return null;
+      const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(titles[0]));
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d.extract) return null;
+      const first = d.extract.split(/(?<=\.)\s+/).slice(0, 3).join(" ");
+      return `${first}\n\n(Source: Wikipedia — ask me to explain any part of that in simpler words.)`;
+    } catch { return null; }
   }
   teach(fact) {
     fact = fact.replace(/[.!]$/, "");
