@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=10";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=11";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -24,7 +24,7 @@ export class Brain {
     } catch { this.serverBrain = false; return false; } }
 
   async reply(input, context = nowContext()) {
-    const text = input.trim(), low = text.toLowerCase();
+    const text = input.trim().replace(/[\u2018\u2019]/g, "'"), low = text.toLowerCase();
     const name = this.m.data.profile.name;
     const hi = name ? `, ${name}` : "";
     const ctx = context;
@@ -112,7 +112,7 @@ export class Brain {
     if (this.mode !== "llm") {
       const free = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
       if (free) return free;
-      if (/^(why|what|who|when|where|how|tell me about|explain)\b/.test(low)) {
+      if (/^(why|what|who|when|where|how|is|are|can|do|does|did|tell me about|explain)\b/.test(low)) {
         const wiki = await this.wikipedia(text);
         if (wiki) return wiki;
       }
@@ -154,6 +154,10 @@ export class Brain {
       [/who was the first (man|person) on the moon|first.*walk on the moon/, "Neil Armstrong was the first person to walk on the Moon, on 20 July 1969, during NASA's Apollo 11 mission. Buzz Aldrin joined him minutes later. 🌙"],
       [/when did.*world war (2|ii|two).*end|end of world war/, "World War II ended in 1945: Germany surrendered in May, and Japan surrendered in September 1945."],
       [/what is (the )?meaning of life/, "42, according to The Hitchhiker's Guide to the Galaxy. 😄 Seriously though, most people find meaning in the people they love, work that matters to them, and experiences that make them grow. What gives your life meaning?"],
+      [/sky.*black.*night|night.*sky.*black|why is it dark at night/, "Yes — at night the sky looks black because the Sun is below the horizon, so there's no sunlight scattering in the air above you to make it blue. You see through the atmosphere into space, which is dark. Stars shine through, and city lights can add an orange glow. 🌌"],
+      [/why.*stars.*twinkle|stars twinkle/, "Stars twinkle because their light passes through moving layers of air at different temperatures, which bend the light slightly as it travels. Planets usually don't twinkle much because they appear as tiny discs rather than single points of light. ✨"],
+      [/why.*rain|what causes rain/, "Rain forms when water vapour in rising air cools and condenses into cloud droplets. When droplets grow heavy enough, gravity pulls them down as rain. It's part of the water cycle: evaporation, condensation, precipitation, collection. 🌧️"],
+      [/why.*thunder|what causes thunder/, "Thunder is the sound of air exploding outward after lightning heats it to about 30,000°C in a split second — hotter than the Sun's surface. Light reaches you instantly; sound takes about 3 seconds per kilometre, which is why thunder comes after the flash. ⛈️"],
     ];
     for (const [re, ans] of KB) if (re.test(low)) return ans;
     return null;
