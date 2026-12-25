@@ -25,17 +25,17 @@ function recentHistory(memory, text, limit) {
 export class Brain {
   constructor(memory, personality, evolution) {
     this.m = memory; this.p = personality; this.e = evolution;
-    this.serverBrain = false; this.model = null; }
+    this.serverBrain = false; this.model = null; this.serverStatus = null; }
   get mode() { return this.serverBrain ? "llm" : "local"; }
   async detectServerBrain() {
     try { const r = await fetch("/api/health"); if (!r.ok) return false;
-      const h = await r.json();
+      const h = await r.json(); this.serverStatus = h;
       if (h.brain === "llm" && h.auth_required && !getServerToken(true)) {
         this.serverBrain = false; this.model = null; return false;
       }
       this.serverBrain = h.brain === "llm";
       this.model = h.model || null; return this.serverBrain;
-    } catch { this.serverBrain = false; return false; } }
+    } catch (e) { this.serverStatus = { setup: "unreachable", error: e.message }; this.serverBrain = false; return false; } }
 
   async reply(input, context = nowContext(), attachments = []) {
     const text = input.trim().replace(/[\u2018\u2019]/g, "'"), low = text.toLowerCase();
@@ -88,8 +88,7 @@ export class Brain {
         return "AI connection error: " + e.message + ". Check the Railway API settings, then try again. 🤖";
       }
     } else {
-      const aiReply = await this.askGroq(text, ctx) || await this.askFreeAI(text, ctx);
-      if (aiReply) return aiReply;
+      // No browser-side third-party provider: use the configured Railway/OpenAI brain only.
     }
     if (/reflect/.test(low)) return "🧠 Reflection: " + this.e.reflect();
     if (/learn next|knowledge gap|what should you learn/.test(low))
