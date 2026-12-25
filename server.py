@@ -157,7 +157,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"ok": True, "app": "BUDDY AI",
                                "brain": "llm" if llm_configured() else "local",
                                "model": LLM_MODEL if llm_configured() else None,
-                               "auth_required": True, "token_configured": bool(TOKEN)})
+                               "auth_required": True, "token_configured": bool(TOKEN),
+                               "setup": ("missing_api_key" if not llm_configured() else
+                                         "missing_token" if not TOKEN else "ready")})
         if path in ("/api/state", "/api/backup"):
             if not self._auth_ok(): return self._json({"error": "unauthorized"}, 401)
             with lock, db() as c:
