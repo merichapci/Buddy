@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=11";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=12";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -69,6 +69,27 @@ export class Brain {
       ? "I'm here with you. Want to talk, or shall I cheer you up with a joke?"
       : /tired/.test(m[1]) ? "Rest matters — want a quick plan to recharge?"
       : "Love to hear it. What's making today good?");
+    // --- height / weight / general personal statements: always acknowledge
+    m = text.match(/^i(?:'m| am)\s+(\d)\s*(?:ft|foot|feet|')\s*(\d{1,2})?\s*(?:in|inches|")?[.!]?$/i);
+    if (m) { const h = `${m[1]}ft${m[2] ? " " + m[2] : ""}`;
+      this.m.add(`User is ${h} tall`, "fact"); this.m.save();
+      return `${h} — tall! Noted and stored in my long-term memory${hi}. I'll remember you're ${h}. 📏`; }
+    m = text.match(/^i(?:'m| am| weigh)\s+(\d+(?:\.\d+)?)\s*(kg|kilos|stone|st|lbs|pounds)[.!]?$/i);
+    if (m) { this.m.add(`User weighs ${m[1]} ${m[2]}`, "fact"); this.m.save();
+      return `Got it — ${m[1]} ${m[2]}. Stored in my long-term memory${hi}. ⚖️`; }
+    m = text.match(/^my (.+?) is\s+(.+)/i);
+    if (m && !/favou?rite/i.test(m[1])) { const fact=`User's ${m[1]} is ${m[2].replace(/[.!]$/,"")}`;
+      this.m.add(fact,"fact"); this.m.save();
+      return `Got it — your ${m[1]} is ${m[2].replace(/[.!]$/,"")}. Stored in my long-term memory${hi}. ✅`; }
+    m = text.match(/^i(?:'ve| have)\s+(.+)/i);
+    if (m && !/^(a|an|the)?\s*(question|idea)\b/i.test(m[1])) {
+      this.m.add(`User has ${m[1].replace(/[.!]$/,"")}`,"fact"); this.m.save();
+      return `Got it — you have ${m[1].replace(/[.!]$/,"")}. I've stored that in my long-term memory${hi}. ✅`; }
+    m = text.match(/^i(?:'m| am)\s+(.+)/i);
+    if (m && !/\?$/.test(text) && m[1].split(/\s+/).length <= 8 &&
+        !/^(happy|sad|tired|stressed|excited|bored|hungry|ill|sick|feeling)\b/i.test(m[1])) {
+      this.m.add(`User is ${m[1].replace(/[.!]$/,"")}`,"fact"); this.m.save();
+      return `Got it — you're ${m[1].replace(/[.!]$/,"")}. Stored in my long-term memory${hi}. Tell me more about yourself! 🤖`; }
     m = text.match(/^forget\s+(?:that\s+)?(.+)/i);
     if (m) { const hits = this.m.search(m[1], 1);
       if (hits.length) { this.m.remove(hits[0].memory.id);
@@ -268,6 +289,8 @@ export class Brain {
       return this.p.flavour(`That connects to what I remember: ` +
         hits.map(h => `“${h.memory.text}”`).join("; ") +
         `. Tell me more, or ask me to reflect / plan / remember something new.`); }
+    if (!/\?\s*$/.test(text) && text.split(/\s+/).length >= 2)
+      return this.p.flavour(`Got it${this.m.data.profile.name ? ", " + this.m.data.profile.name : ""} — “${text.replace(/[.!]$/,"")}”. I've heard you. Want me to remember that permanently? Say “remember that …”, or ask me a question.`);
     return this.p.flavour(pick([
       "Tell me more about that — I'm listening, and I learn from everything you share. You can also ask me a question, teach me with “remember that …”, or tap Reflect to see what I've learned.",
       this.freeAiNote === "limit"
