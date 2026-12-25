@@ -12,7 +12,7 @@ TOKEN = os.environ.get("BUDDY_TOKEN", "").strip()
 LLM_KEY = (os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")).strip()
 LLM_ENDPOINT = os.environ.get("BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses").strip()
 LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.3-astra").strip()
-VISION_MODEL = os.environ.get("BUDDY_VISION_MODEL", "nvidia/nemotron-3.5-super-vl:free").strip()
+VISION_MODEL = os.environ.get("BUDDY_VISION_MODEL", "openrouter/free").strip()
 LOCK = threading.Lock()
 BLOCKED = {"server.py", "buddy.db", "buddy.db-shm", "buddy.db-wal", ".env"}
 
