@@ -16,8 +16,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 function recentHistory(memory, text, limit) {
   const items = [...(memory.data.conversations || [])];
   const last = items[items.length - 1];
-  // app.js logs the current user turn before calling Brain.reply().
-  if (last && last.role === "user" && last.text === text) items.pop();
+  // app.js logs the current turn before Brain.reply(); remove it even when
+  // the visible log includes attachment names not present in the prompt.
+  if (last && last.role === "user") items.pop();
   return items.slice(-limit).map(x => ({
     role: x.role === "user" ? "user" : "assistant", content: x.text
   }));
@@ -79,13 +80,13 @@ export class Brain {
     }
     // Attachments require a multimodal provider. Never pretend the local brain inspected them.
     if (attachments.length && this.mode !== "llm")
-      return "I can see you've attached files, but my advanced AI connection isn't active. Connect BUDDY's server to an OpenAI API key first, then send the attachments again. I haven't inspected them yet. 🤖";
+      return "I can see you've attached files, but my advanced AI connection isn't active. Connect BUDDY's server to an AI provider first, then send the attachments again. I haven't inspected them yet. 🤖";
     // Normal conversation goes to a real language model before local canned replies.
     if (this.mode === "llm") {
       try { return await this.askLLM(text, ctx, attachments); }
       catch (e) {
         this.lastAiError = e.message;
-        return "AI connection error: " + e.message + ". Check the Railway API settings, then try again. 🤖";
+        return "AI connection error: " + e.message + ". Check the Railway provider settings, then try again. 🤖";
       }
     } else {
       // No browser-side third-party provider: use the configured Railway/OpenAI brain only.
