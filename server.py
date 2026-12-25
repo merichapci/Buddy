@@ -12,6 +12,7 @@ TOKEN = os.environ.get("BUDDY_TOKEN", "").strip()
 LLM_KEY = (os.environ.get("BUDDY_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "")).strip()
 LLM_ENDPOINT = os.environ.get("BUDDY_LLM_ENDPOINT", "https://api.openai.com/v1/responses").strip()
 LLM_MODEL = os.environ.get("BUDDY_LLM_MODEL", "gpt-6.3-astra").strip()
+VISION_MODEL = os.environ.get("BUDDY_VISION_MODEL", "nvidia/nemotron-3.5-super-vl:free").strip()
 LOCK = threading.Lock()
 BLOCKED = {"server.py", "buddy.db", "buddy.db-shm", "buddy.db-wal", ".env"}
 
@@ -148,7 +149,7 @@ def call_openrouter_vision(payload):
         else:
             raise ValueError("OpenRouter vision route accepts pictures and text files. PDFs use the Responses API route.")
     messages.append({"role": "user", "content": content})
-    body = json.dumps({"model": LLM_MODEL, "messages": messages, "max_tokens": 1200}).encode()
+    body = json.dumps({"model": VISION_MODEL, "messages": messages, "max_tokens": 1200}).encode()
     req = urllib.request.Request(endpoint, data=body, headers={
         "Content-Type": "application/json", "Authorization": "Bearer " + LLM_KEY,
         "HTTP-Referer": "https://buddy-ai-production-36b5ce79.up.railway.app/",
