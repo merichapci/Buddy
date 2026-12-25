@@ -204,8 +204,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"reply": call_llm(payload), "brain": "llm",
                                "model": LLM_MODEL})
         except urllib.error.HTTPError as e:
-            return self._json({"error": f"LLM provider HTTP {e.code}",
-                               "fallback": "local"}, 502)
+            try:
+                provider = json.loads(e.read().decode("utf-8", "replace"))
+                detail = provider.get("error", {}).get("message", "")
+            except Exception:
+                detail = ""
+            message = f"OpenAI HTTP {e.code}" + (f": {detail[:500]}" if detail else "")
+            return self._json({"error": message, "fallback": "local"}, 502)
         except Exception as e:
             return self._json({"error": f"LLM unreachable: {e}",
                                "fallback": "local"}, 502)
