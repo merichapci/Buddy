@@ -1,4 +1,4 @@
-import { getServerToken, authHeaders } from "./auth.js?v=26";
+import { getServerToken, authHeaders } from "./auth.js?v=27";
 // BUDDY long-term memory: localStorage + optional private SQLite sync.
 // Retrieval is TF-IDF cosine similarity, not a neural embedding.
 const KEY = "buddy-ai-v1";
