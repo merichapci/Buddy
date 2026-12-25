@@ -18,7 +18,7 @@ function setRobot(mode, label) { robot.className = "robot " + mode;
 const voice = new Voice({
   onText: t => { $("#input").value = t; send(); },
   onState: (mode, note) => setRobot(mode === "speaking" ? "speaking happy" : mode,
-    note || { speaking: "Speaking… (tap 🎙 to interrupt)", listening: "Listening…",
+    note || { speaking: "Speaking… 🎙", listening: "Listening…",
       idle: "Hi, I’m BUDDY. Say “Buddy” or type below." }[mode]) });
 const tracker = new LocationTracker(renderLocation);
 function renderLocation() {

@@ -45,6 +45,30 @@ export class Brain {
     if (m) { this.m.data.profile.name = m[1].replace(/[.!]$/, "");
       this.m.add(`User's name is ${this.m.data.profile.name}`, "fact"); this.m.save();
       return `Lovely to meet you, ${this.m.data.profile.name}! Stored in long-term memory. 🤖`; }
+    // --- automatic learning from natural statements about the user
+    m = text.match(/^i(?:'m| am)\s+(\d{1,3})\s*(?:years old)?[.!]?$/i);
+    if (m) { this.m.add(`User is ${m[1]} years old`, "fact"); this.m.save();
+      return `${m[1]} — noted and stored in my long-term memory${hi}. I'll remember that. 🎂`; }
+    m = text.match(/^i (?:live|am living) in\s+(.+)/i);
+    if (m) { const place=m[1].replace(/[.!]$/,""); this.m.add(`User lives in ${place}`,"fact"); this.m.save();
+      return `Stored: you live in ${place}. I'll remember that${hi}. 🏠`; }
+    m = text.match(/^i (?:work as|am a|am an)\s+(.+)/i);
+    if (m && !/^\d/.test(m[1])) { const job=m[1].replace(/[.!]$/,""); this.m.add(`User works as ${job}`,"fact"); this.m.save();
+      return `Stored: you work as ${job}. Interesting — tell me more about it sometime. 💼`; }
+    m = text.match(/^my favou?rite (.+?) is\s+(.+)/i);
+    if (m) { this.m.add(`User's favourite ${m[1]} is ${m[2].replace(/[.!]$/,"")}`,"preference"); this.m.save();
+      return `Stored: your favourite ${m[1]} is ${m[2].replace(/[.!]$/,"")}. Good taste${hi}. ⭐`; }
+    m = text.match(/^i (really )?(like|love|enjoy|hate|dislike)\s+(.+)/i);
+    if (m) { const verb=m[2].toLowerCase(), thing=m[3].replace(/[.!]$/,"");
+      this.m.add(`User ${verb}s ${thing}`,"preference"); this.m.save();
+      return verb==="hate"||verb==="dislike"
+        ? `Noted — you ${verb} ${thing}. Stored, so I won't suggest it.`
+        : `Stored: you ${verb} ${thing}. I'll remember that${hi}. 💙`; }
+    m = text.match(/^i(?:'m| am) (?:feeling\s+)?(happy|sad|tired|stressed|excited|bored|hungry|ill|sick)\b/i);
+    if (m) return `Thanks for telling me${hi}. ` + (/sad|stressed|ill|sick/.test(m[1])
+      ? "I'm here with you. Want to talk, or shall I cheer you up with a joke?"
+      : /tired/.test(m[1]) ? "Rest matters — want a quick plan to recharge?"
+      : "Love to hear it. What's making today good?");
     m = text.match(/^forget\s+(?:that\s+)?(.+)/i);
     if (m) { const hits = this.m.search(m[1], 1);
       if (hits.length) { this.m.remove(hits[0].memory.id);
@@ -149,8 +173,8 @@ export class Brain {
         hits.map(h => `“${h.memory.text}”`).join("; ") +
         `. Tell me more, or ask me to reflect / plan / remember something new.`); }
     return this.p.flavour(pick([
-      "Interesting — I don't have a memory about that yet, and I won't invent one. Teach me with “remember that …”, or set BUDDY_LLM_API_KEY on the server for open-ended reasoning.",
-      "My local brain handles memory, maths, planning, reflection and chat. For deep open-ended questions, add an LLM key to the server environment — until then, what shall we explore together?"]));
+      "Tell me more about that — I'm listening, and I learn from everything you share. You can also ask me a question, teach me with “remember that …”, or tap Reflect to see what I've learned.",
+      "Interesting! I don't want to invent an answer, so help me learn: tell me more, or ask me about science, history, space, animals — I can look things up live."]));
   }
   async askLLM(text, context) {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
