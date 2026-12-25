@@ -38,7 +38,7 @@ function addMsg(role, text, { feedback = false } = {}) {
   const div = document.createElement("div");
   div.className = "msg " + role; div.textContent = text;
   const meta = document.createElement("small");
-  meta.textContent = (role === "buddy" ? "🤖 BUDDY · " + brain.mode + " brain · " : "You · ") +
+  meta.textContent = (role === "buddy" ? "🤖 BUDDY · " + (brain.mode === "llm" ? "advanced" : "smart") + " brain · " : "You · ") +
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   div.append(meta);
   if (feedback) { const fb = document.createElement("span"); fb.className = "fb";
@@ -176,10 +176,10 @@ $("#voiceTest").onclick = () => voice.speak(
   "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
 async function brainStatus() { await brain.detectServerBrain();
   $("#status").textContent = brain.mode === "llm"
-    ? `● LLM brain live (${brain.model})` : "● local brain (offline)";
+    ? `● LLM brain live (${brain.model})` : "● smart brain + live knowledge";
   $("#apiState").textContent = brain.mode === "llm"
     ? `Advanced brain live via the server (${brain.model}). Relevant memories + live time/location context are sent with each message; the key stays on the server.`
-    : "Local brain active — no key, no network, no cost. Set BUDDY_LLM_API_KEY in the server environment for the advanced brain."; }
+    : "Smart brain active: built-in knowledge, live Wikipedia lookup, memory, clock and location. For full LLM reasoning, set BUDDY_LLM_API_KEY in the server environment."; }
 // ---- Boot ----
 document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
 brainStatus(); renderMemory(); renderMind();
