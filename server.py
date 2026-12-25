@@ -45,12 +45,42 @@ def scrub(obj):
 
 
 def build_input(payload):
-    """Build Responses API input; the API key never leaves this server."""
+    """Build multimodal Responses API input. Attachments are request-only."""
     items = []
     for h in payload.get("history", [])[-10:]:
         if isinstance(h, dict) and h.get("role") in ("user", "assistant"):
             items.append({"role": h["role"], "content": str(h.get("content", ""))[:4000]})
-    items.append({"role": "user", "content": str(payload.get("message", ""))[:8000]})
+    content = [{"type": "input_text", "text": str(payload.get("message", ""))[:8000]}]
+    attachments = payload.get("attachments", [])
+    if not isinstance(attachments, list) or len(attachments) > 5:
+        raise ValueError("Attach up to 5 files per message")
+    total = 0
+    for item in attachments:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid attachment")
+        name = str(item.get("name", "attachment"))[:180]
+        mime = str(item.get("type", ""))
+        if mime.startswith("image/") or mime == "application/pdf":
+            data = item.get("data", "")
+            if not isinstance(data, str) or not data.startswith("data:" + mime + ";base64,"):
+                raise ValueError("Invalid file data for " + name)
+            import base64
+            encoded = data.split(",", 1)[1]
+            total += len(encoded) * 3 // 4
+            if total > 25 * 1024 * 1024:
+                raise ValueError("Combined attachments exceed 25 MB")
+            if mime.startswith("image/"):
+                content.append({"type": "input_image", "image_url": data, "detail": "auto"})
+            else:
+                content.append({"type": "input_file", "filename": name, "file_data": data})
+        elif mime in ("text/plain", "text/markdown", "text/csv", "application/json") or name.lower().endswith((".txt", ".md", ".csv", ".json")):
+            text = str(item.get("text", ""))
+            if len(text) > 200000:
+                raise ValueError(name + " is too large to process")
+            content.append({"type": "input_text", "text": "\\n\\n[File: " + name + "]\\n" + text})
+        else:
+            raise ValueError("Unsupported attachment type: " + name)
+    items.append({"role": "user", "content": content})
     return items
 
 
@@ -163,7 +193,7 @@ class Handler(SimpleHTTPRequestHandler):
                                "fallback": "local"}, 503)
         try:
             payload = self._body()
-            assert str(payload.get("message", "")).strip()
+            assert str(payload.get("message", "")).strip() or payload.get("attachments")
         except Exception:
             return self._json({"error": "invalid request"}, 400)
         try:
