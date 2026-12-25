@@ -1,3 +1,4 @@
+import { getServerToken, authHeaders } from "./auth.js?v=22";
 // BUDDY long-term memory: localStorage + optional SQLite sync via server.py.
 // Retrieval is TF-IDF cosine similarity (real, local, no model download).
 // It is "semantic-ish", not a neural embedding — see docs/CAPABILITIES.md.
@@ -16,12 +17,14 @@ export class Memory {
   }
   save() {
     localStorage.setItem(KEY, JSON.stringify(this.data));
-    fetch("/api/state", { method: "PUT", headers: { "Content-Type": "application/json" },
+    fetch("/api/state", { method: "PUT", headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(this.data) }).catch(() => {}); // file:// mode: local only
   }
   async syncFromServer() {
     try {
-      const r = await fetch("/api/state"); if (!r.ok) return;
+      const health = await fetch("/api/health").then(r => r.json()).catch(() => ({}));
+      if (health.auth_required && !getServerToken(true)) return;
+      const r = await fetch("/api/state", { headers: authHeaders() }); if (!r.ok) return;
       const server = await r.json();
       if (server && server.memories && server.memories.length > this.data.memories.length) {
         this.data = server; localStorage.setItem(KEY, JSON.stringify(server));
