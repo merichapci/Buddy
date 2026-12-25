@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=12";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=13";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -46,7 +46,7 @@ export class Brain {
       this.m.add(`User's name is ${this.m.data.profile.name}`, "fact"); this.m.save();
       return `Lovely to meet you, ${this.m.data.profile.name}! Stored in long-term memory. 🤖`; }
     // --- automatic learning from natural statements about the user
-    m = text.match(/^i(?:'m| am)\s+(\d{1,3})\s*(?:years old)?[.!]?$/i);
+    m = text.match(/\b(\d{1,3})\s*years old\b/i) || text.match(/^i(?:'m| am)\s+(\d{1,3})[.!]?$/i);
     if (m) { this.m.add(`User is ${m[1]} years old`, "fact"); this.m.save();
       return `${m[1]} — noted and stored in my long-term memory${hi}. I'll remember that. 🎂`; }
     m = text.match(/^i (?:live|am living) in\s+(.+)/i);
