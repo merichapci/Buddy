@@ -10,7 +10,7 @@ const JOKES = [
  "I told my computer I needed a break. Now it won't stop sending me Kit Kat ads.",
  "Why don't robots panic? They keep their cool — literally, with fans.",
  "My memory is excellent. I remember every joke I've told. Sadly, so do you now."];
-import { nowContext, formatContext, describeLocation } from "./context.js?v=7";
+import { nowContext, formatContext, describeLocation } from "./context.js?v=8";
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export class Brain {
   constructor(memory, personality, evolution) {
@@ -134,22 +134,56 @@ export class Brain {
       [/why do we sleep|why.*sleep/, "We sleep so the brain and body can repair and reset. During sleep your brain clears waste products, strengthens memories from the day, and balances hormones that control hunger, growth and mood. Adults generally need 7–9 hours; without it, concentration, mood and health all suffer. 😴"],
       [/why.*dream/, "Dreaming happens mostly in REM sleep. Scientists think dreams help the brain process emotions and memories, test scenarios, and make connections between experiences — a kind of overnight mental housekeeping."],
       [/how does (the )?internet work/, "The internet is a global network of computers linked by cables, fibre and wireless signals. When you open a page, your device asks a server for it using agreed rules (protocols like TCP/IP and HTTPS), and the data travels back in small packets that get reassembled on your screen. 🌐"],
+      [/colou?r is the sun|sun.*colou?r/, "The Sun is actually white. It emits all colours of visible light together, which our eyes see as white. It often looks yellow or orange from Earth because the atmosphere scatters away some of the blue light before the sunlight reaches you — the same effect that makes the sky blue and sunsets red. ☀️"],
+      [/how (big|large) is the sun|size of the sun/, "The Sun is about 1.39 million kilometres across — roughly 109 Earths side by side. About 1.3 million Earths could fit inside it. ☀️"],
+      [/how far.*sun|distance.*sun/, "The Sun is about 150 million kilometres (93 million miles) from Earth. Sunlight takes about 8 minutes 20 seconds to reach us."],
+      [/how far.*moon|distance.*moon/, "The Moon is about 384,400 kilometres (238,900 miles) from Earth on average — roughly 30 Earth-widths away."],
+      [/is the earth flat|earth.*flat/, "No — Earth is an oblate spheroid, very nearly a sphere, slightly squashed at the poles. We know this from photos from space, ships disappearing hull-first over the horizon, time zones, and gravity measurements. 🌍"],
+      [/boiling point of water|water boil/, "Water boils at 100°C (212°F) at sea level. Higher up, where air pressure is lower, it boils at a lower temperature."],
+      [/freezing point|water freeze/, "Water freezes at 0°C (32°F) at normal pressure."],
+      [/how many days.*year|days in a year/, "A normal year has 365 days. Every four years we add a leap day (29 February) because Earth actually takes about 365.25 days to orbit the Sun."],
+      [/how many hours.*day/, "A day has 24 hours — that's how long Earth takes to rotate once on its axis, roughly. Precisely, one full rotation relative to the Sun averages 24 hours."],
+      [/tallest mountain|highest mountain/, "Mount Everest is Earth's tallest mountain above sea level, at about 8,849 metres (29,032 feet)."],
+      [/largest ocean|biggest ocean/, "The Pacific Ocean is the largest ocean, covering about a third of Earth's surface — bigger than all the land on Earth combined."],
+      [/fastest animal/, "The peregrine falcon is the fastest animal, diving at over 320 km/h (200 mph). The fastest land animal is the cheetah, at about 100 km/h in short bursts."],
+      [/largest animal|biggest animal/, "The blue whale is the largest animal known to have ever lived — up to about 30 metres long and 150 tonnes, with a heart the size of a small car. 🐋"],
+      [/who was the first (man|person) on the moon|first.*walk on the moon/, "Neil Armstrong was the first person to walk on the Moon, on 20 July 1969, during NASA's Apollo 11 mission. Buzz Aldrin joined him minutes later. 🌙"],
+      [/when did.*world war (2|ii|two).*end|end of world war/, "World War II ended in 1945: Germany surrendered in May, and Japan surrendered in September 1945."],
+      [/what is (the )?meaning of life/, "42, according to The Hitchhiker's Guide to the Galaxy. 😄 Seriously though, most people find meaning in the people they love, work that matters to them, and experiences that make them grow. What gives your life meaning?"],
     ];
     for (const [re, ans] of KB) if (re.test(low)) return ans;
     return null;
   }
   async wikipedia(text) {
     try {
-      const topic = text.replace(/^(why|what|who|when|where|how)( is| are| was| were| does| do| did)?\s+/i, "")
-        .replace(/^(tell me about|explain)\s+/i, "").replace(/^(invented|discovered|created|wrote|painted|built)\s+(the\s+|a\s+|an\s+)?/i, "").replace(/^(a|an|the)\s+/i, "").replace(/[?.!]+$/, "").trim();
+      let topic = text.replace(/[?.!]+$/, "").trim();
+      const patterns = [
+        /^what colou?r is (?:the |a |an )?(.+)$/i,
+        /^how (?:big|large|tall|long|old|far|many|much|fast|heavy) is (?:the |a |an )?(.+)$/i,
+        /^how many .+? (?:in|on|does|are there in) (?:the |a |an )?(.+)$/i,
+        /^(?:why|what|who|when|where|how)(?: is| are| was| were| does| do| did)?\s+(.+)$/i,
+        /^(?:tell me about|explain)\s+(.+)$/i,
+      ];
+      for (const re of patterns) { const m = topic.match(re); if (m) { topic = m[1]; break; } }
+      topic = topic.replace(/^(invented|discovered|created|wrote|painted|built)\s+(the\s+|a\s+|an\s+)?/i, "")
+                   .replace(/^(a|an|the)\s+/i, "").trim();
       if (!topic || topic.length < 3) return null;
       const query = /^(we|you|i|it|they|he|she|do|does|did|is|are)\b/i.test(topic)
         ? text.replace(/[?.!]+$/, "") : topic;
-      const search = await fetch("https://en.wikipedia.org/w/api.php?action=opensearch&limit=1&namespace=0&format=json&origin=*&search=" + encodeURIComponent(query));
+      const search = await fetch("https://en.wikipedia.org/w/api.php?action=opensearch&limit=5&namespace=0&format=json&origin=*&search=" + encodeURIComponent(query));
       if (!search.ok) return null;
-      const [, titles] = await search.json();
-      if (!titles || !titles[0]) return null;
-      const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(titles[0]));
+      const [, titles, descriptions] = await search.json();
+      if (!titles || !titles.length) return null;
+      const words = topic.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+      let best = 0, bestScore = -1;
+      titles.forEach((t, i) => {
+        const desc = (descriptions[i] || "").toLowerCase();
+        let score = words.filter(w => t.toLowerCase().includes(w)).length * 2;
+        if (/\b(film|movie|song|album|novel|book|episode|band|tv series)\b/.test(desc) &&
+            !/film|movie|song|album|novel|book/.test(text.toLowerCase())) score -= 5;
+        if (score > bestScore) { bestScore = score; best = i; }
+      });
+      const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(titles[best]));
       if (!r.ok) return null;
       const d = await r.json();
       if (!d.extract) return null;
