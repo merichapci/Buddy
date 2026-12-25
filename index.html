@@ -37,9 +37,13 @@
  </div></div>
  <div class="chatbox"><div id="messages"></div>
   <div id="thinking" hidden><i></i><i></i><i></i> BUDDY is thinking…</div>
-  <form id="chatForm"><input id="input" autocomplete="off"
-   placeholder="Ask, teach me (“remember that…”), or give feedback…">
+  <div id="attachments" class="attachments" aria-live="polite"></div>
+  <form id="chatForm"><button type="button" id="attachBtn" class="attach-btn" title="Attach files or pictures">＋</button>
+   <input id="fileInput" type="file" accept="image/*,.pdf,.txt,.md,.csv,.json" multiple hidden>
+   <input id="input" autocomplete="off"
+   placeholder="Ask BUDDY or attach a file / picture…">
    <button>Send ➤</button></form>
+  <p class="muted upload-note">Attach pictures, PDFs or text files and ask BUDDY to explain, summarise or inspect them. Files are sent to your connected AI provider for that request.</p>
   <div class="chips">
    <button data-say="What do you remember about me?">What do you remember?</button>
    <button data-say="Reflect on our conversations">Reflect</button>
