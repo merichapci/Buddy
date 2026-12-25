@@ -197,43 +197,6 @@ export class Brain {
     for (const [re, ans] of KB) if (re.test(low)) return ans;
     return null;
   }
-  async wikipedia(text) {
-    try {
-      let topic = text.replace(/[?.!]+$/, "").trim();
-      const patterns = [
-        /^what colou?r is (?:the |a |an )?(.+)$/i,
-        /^how (?:big|large|tall|long|old|far|many|much|fast|heavy) is (?:the |a |an )?(.+)$/i,
-        /^how many .+? (?:in|on|does|are there in) (?:the |a |an )?(.+)$/i,
-        /^(?:why|what|who|when|where|how)(?: is| are| was| were| does| do| did)?\s+(.+)$/i,
-        /^(?:tell me about|explain)\s+(.+)$/i,
-      ];
-      for (const re of patterns) { const m = topic.match(re); if (m) { topic = m[1]; break; } }
-      topic = topic.replace(/^(invented|discovered|created|wrote|painted|built)\s+(the\s+|a\s+|an\s+)?/i, "")
-                   .replace(/^(a|an|the)\s+/i, "").trim();
-      if (!topic || topic.length < 3) return null;
-      const query = /^(we|you|i|it|they|he|she|do|does|did|is|are)\b/i.test(topic)
-        ? text.replace(/[?.!]+$/, "") : topic;
-      const search = await fetch("https://en.wikipedia.org/w/api.php?action=opensearch&limit=5&namespace=0&format=json&origin=*&search=" + encodeURIComponent(query));
-      if (!search.ok) return null;
-      const [, titles, descriptions] = await search.json();
-      if (!titles || !titles.length) return null;
-      const words = topic.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-      let best = 0, bestScore = -1;
-      titles.forEach((t, i) => {
-        const desc = (descriptions[i] || "").toLowerCase();
-        let score = words.filter(w => t.toLowerCase().includes(w)).length * 2;
-        if (/\b(film|movie|song|album|novel|book|episode|band|tv series)\b/.test(desc) &&
-            !/film|movie|song|album|novel|book/.test(text.toLowerCase())) score -= 5;
-        if (score > bestScore) { bestScore = score; best = i; }
-      });
-      const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(titles[best]));
-      if (!r.ok) return null;
-      const d = await r.json();
-      if (!d.extract) return null;
-      const first = d.extract.split(/(?<=\.)\s+/).slice(0, 3).join(" ");
-      return `${first}\n\n(Source: Wikipedia — ask me to explain any part of that in simpler words.)`;
-    } catch { return null; }
-  }
   async askGroq(text, context) {
     // Optional free Groq key, stored only on the user's device.
     try {
