@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071426">
-<title>BUDDY AI</title><link rel="stylesheet" href="css/styles.css?v=21">
+<title>BUDDY AI</title><link rel="stylesheet" href="css/styles.css?v=26">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="mobile-web-app-capable" content="yes">
@@ -54,7 +54,7 @@
   </div></div>
 </section>
 <section id="view-memory" class="view">
- <h2>Memory dashboard</h2><p class="muted">Stored on this device (and in SQLite when run via server.py). Inspect, correct or delete anything — BUDDY never invents a memory silently.</p>
+ <h2>Memory dashboard</h2><p class="muted">Stored on this device and synchronised with your private Railway server when connected. Inspect, correct or delete anything — BUDDY never invents a memory silently.</p>
  <form id="memForm"><input id="memInput" placeholder="Add a fact, e.g. My favourite colour is teal">
  <select id="memKind"><option>fact</option><option>preference</option><option>project</option><option>experience</option><option>temporary</option></select>
  <button>Add memory</button></form>
@@ -88,13 +88,13 @@
   <p class="muted">Wake word uses your browser’s speech recognition and only runs after you switch it on and grant microphone permission. It is not always-on in the background.</p></div>
  <div class="card"><h3>AI brain</h3>
   <p class="muted">BUDDY can chat locally, or use a connected AI provider for stronger answers. The advanced server brain is also required to inspect uploaded images and PDFs.</p>
-  <p class="muted">BUDDY uses your OpenAI API key securely on Railway. No Groq key is needed.</p>
+  <p class="muted">BUDDY uses your connected AI provider securely on Railway. Your API key stays on the server.</p>
   <p id="apiState" class="muted">Checking brain…</p></div>
  <div class="card"><h3>Time &amp; location</h3>
   <p class="muted">BUDDY always knows your device’s local date, time and timezone. Location is off until you tap “📍 Share location” and grant browser permission; coordinates are kept in memory only, never saved or exported, and BUDDY reports coordinates rather than inventing a place name.</p>
   <p id="locState2" class="muted"></p></div> </div>
 </section>
 </main>
-<script type="module" src="js/app.js?v=25"></script>
+<script type="module" src="js/app.js?v=26"></script>
 <script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
 </body></html>
