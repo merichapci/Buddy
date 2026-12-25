@@ -13,6 +13,42 @@ const evolution = new Evolution(memory, personality);
 const brain = new Brain(memory, personality, evolution);
 const robot = $("#robot"), stateEl = $("#robotState");
 let speakReplies = true;
+let pendingAttachments = [];
+const fileInput = $("#fileInput");
+const attachmentList = $("#attachments");
+$("#attachBtn").onclick = () => fileInput.click();
+function renderAttachments() {
+  attachmentList.innerHTML = "";
+  pendingAttachments.forEach((file, index) => {
+    const chip = document.createElement("span"); chip.className = "attachment-chip";
+    chip.textContent = (file.type.startsWith("image/") ? "🖼 " : file.type === "application/pdf" ? "📕 " : "📄 ") + file.name;
+    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×";
+    remove.title = "Remove " + file.name;
+    remove.onclick = () => { pendingAttachments.splice(index, 1); renderAttachments(); };
+    chip.append(remove); attachmentList.append(chip);
+  });
+}
+fileInput.onchange = async () => {
+  const selected = [...fileInput.files]; fileInput.value = "";
+  for (const file of selected) {
+    const allowed = file.type.startsWith("image/") || file.type === "application/pdf" ||
+      /\.(txt|md|csv|json)$/i.test(file.name);
+    if (!allowed) { addMsg("buddy", "I can't read that file type yet. Please use an image, PDF, TXT, Markdown, CSV or JSON file."); continue; }
+    if (file.size > 12 * 1024 * 1024) { addMsg("buddy", file.name + " is over the 12 MB per-file limit."); continue; }
+    if (pendingAttachments.length >= 5) { addMsg("buddy", "You can attach up to 5 files per message."); break; }
+    try {
+      let item = { name: file.name, type: file.type || "text/plain" };
+      if (item.type.startsWith("image/") || item.type === "application/pdf") {
+        item.data = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onload = () => resolve(reader.result);
+          reader.onerror = reject; reader.readAsDataURL(file);
+        });
+      } else item.text = await file.text();
+      pendingAttachments.push(item);
+    } catch { addMsg("buddy", "I couldn't read " + file.name + ". Try another copy."); }
+  }
+  renderAttachments();
+};
 function setRobot(mode, label) { robot.className = "robot " + mode;
   if (label) stateEl.textContent = label; }
 const voice = new Voice({
@@ -55,13 +91,18 @@ function addMsg(role, text, { feedback = false } = {}) {
   return div;
 }
 async function send() {
-  const input = $("#input"), text = input.value.trim(); if (!text) return;
-  input.value = ""; addMsg("user", text); memory.log("user", text);
+  const input = $("#input"), text = input.value.trim();
+  if (!text && !pendingAttachments.length) return;
+  const attachments = pendingAttachments.slice();
+  pendingAttachments = []; renderAttachments(); input.value = "";
+  const shown = (text || "Please inspect these attachments.") +
+    (attachments.length ? "\\n\\nAttached: " + attachments.map(x => x.name).join(", ") : "");
+  addMsg("user", shown); memory.log("user", shown);
   $("#thinking").hidden = false; setRobot("thinking", "Thinking…");
   await new Promise(r => setTimeout(r, 350)); // let the thinking state show
   let reply;
   const context = nowContext(await tracker.ensureFresh());
-  try { reply = await brain.reply(text, context); }
+  try { reply = await brain.reply(text || "Please inspect the attached files and pictures. Describe what they contain and ask what I want to know if needed.", context, attachments); }
   catch (e) { reply = "⚠ Something glitched in my circuits: " + e.message; }
   $("#thinking").hidden = true; setRobot("happy", "Here you go:");
   addMsg("buddy", reply, { feedback: true }); memory.log("buddy", reply);
