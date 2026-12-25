@@ -28,4 +28,11 @@ ok(/location sharing is off/.test(noLoc), "offline brain refuses to invent locat
 const withLoc = await brain.reply("Where am I?", nowContext(loc));
 ok(/51\.5074/.test(withLoc), "offline brain reports shared coordinates");
 ok(brain.mode === "local", "no server key -> local brain mode");
+const christmas = await brain.reply("What does Christmas mean?", ctx);
+ok(/can't reach an AI answer service/.test(christmas),
+   "offline general-knowledge questions fail honestly instead of returning an unrelated Wikipedia page");
+brain.serverBrain = true;
+const serverFailure = await brain.reply("What does Christmas mean?", ctx);
+ok(/couldn't reach my advanced AI brain/.test(serverFailure),
+   "failed advanced AI requests do not fall through to unrelated local sources");
 console.log(`\n${pass} tests passed`);
