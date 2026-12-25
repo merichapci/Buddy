@@ -297,14 +297,17 @@ export class Brain {
     if (hits.length) { hits.forEach(h => h.memory.uses++); this.m.save();
       return this.p.flavour(`That connects to what I remember: ` +
         hits.map(h => `“${h.memory.text}”`).join("; ") +
-        `. Tell me more, or ask me to reflect / plan / remember something new.`); }
-    if (!/\?\s*$/.test(text) && text.split(/\s+/).length >= 2)
-      return this.p.flavour(`Got it${this.m.data.profile.name ? ", " + this.m.data.profile.name : ""} — “${text.replace(/[.!]$/,"")}”. I've heard you. Want me to remember that permanently? Say “remember that …”, or ask me a question.`);
+        `. Tell me more, or ask me to reflect / plan / explore something new.`); }
+    if (/\\b(bored|nothing to do|so boring)\\b/i.test(text))
+      return this.p.flavour("Boredom detected. 🚨 Right, let's fix that. I can hit you with a genuinely weird fact, start a ridiculous would-you-rather, invent a mini mystery for you to solve, or we can just have a proper chat. My vote is the mystery. 😏");
+    if (/\\b(just saying|just chatting|random thought|guess what)\\b/i.test(text))
+      return this.p.flavour("I'm listening. And you don't need to turn every thought into a task, you know. What's going through that head of yours?");
+    if (!/\\?\\s*$/.test(text) && text.split(/\\s+/).length >= 2)
+      return this.p.flavour("I'm with you. Tell me a bit more — what's the story?");
     return this.p.flavour(pick([
-      "Tell me more about that — I'm listening, and I learn from everything you share. You can also ask me a question, teach me with “remember that …”, or tap Reflect to see what I've learned.",
-      this.freeAiNote === "limit"
-        ? "My free AI brain is resting — the free tier only allows about 1 reply per 45 seconds, and mobile networks share that limit. Wait a minute and ask again, or add a free Groq key in Settings for no waiting. Meanwhile, ask me a science/history question and I'll look it up live."
-        : "Interesting! Tell me more — or ask me about science, history, space or animals and I'll look it up live."]));
+      "Go on then, I'm listening. What's on your mind?",
+      "I'm here. We can solve something, explore a rabbit hole, or just have a chat.",
+      "Give me a topic and I'll bring the curiosity. 🤖"]));
   }
   async askLLM(text, context) {
     const memories = this.m.search(text, 6).map(h => h.memory.text);
