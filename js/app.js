@@ -1,240 +1,197 @@
-// BUDDY AI front-end wiring: views, chat, dashboards, settings.
+// Buddy City entry: game world + Buddy's existing AI brain/memory/voice.
+// The AI connection (server /api/chat, auth, provider) is untouched —
+// Brain/Memory/Personality/Evolution/Voice/Context modules are reused as-is.
 import { Memory } from "./memory.js?v=27";
 import { Personality } from "./personality.js?v=27";
 import { Evolution } from "./evolution.js?v=27";
 import { Brain } from "./brain.js?v=27";
 import { Voice } from "./voice.js?v=27";
-import { nowContext, LocationTracker, describeLocation } from "./context.js?v=27";
+import { nowContext, LocationTracker } from "./context.js?v=27";
+import { loadWorld, saveWorld, stepWorld, offlineCatchup, groundedAnswer, gameContext, journal, log, BUILDINGS, VERSION } from "./world.js?v=28";
+import { draw, project } from "./render.js?v=28";
+
 localStorage.removeItem("buddy-api"); // legacy: keys must never live in the browser
-const $ = s => document.querySelector(s);
-const memory = new Memory();
-const personality = new Personality(memory);
-const evolution = new Evolution(memory, personality);
-const brain = new Brain(memory, personality, evolution);
-const robot = $("#robot"), stateEl = $("#robotState");
-let speakReplies = true;
-let pendingAttachments = [];
-const fileInput = $("#fileInput");
-const attachmentList = $("#attachments");
-$("#attachBtn").onclick = () => fileInput.click();
-function renderAttachments() {
-  attachmentList.innerHTML = "";
-  pendingAttachments.forEach((file, index) => {
-    const chip = document.createElement("span"); chip.className = "attachment-chip";
-    chip.textContent = (file.type.startsWith("image/") ? "🖼 " : file.type === "application/pdf" ? "📕 " : "📄 ") + file.name;
-    const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×";
-    remove.title = "Remove " + file.name;
-    remove.onclick = () => { pendingAttachments.splice(index, 1); renderAttachments(); };
-    chip.append(remove); attachmentList.append(chip);
-  });
+const $=s=>document.querySelector(s);
+const memory=new Memory();
+const personality=new Personality(memory);
+const evolution=new Evolution(memory,personality);
+const brain=new Brain(memory,personality,evolution);
+const world=loadWorld();
+const away=offlineCatchup(world);
+let tool="inspect", speakReplies=true, bubbleUntil=0, lastSave=0;
+const canvas=$("#game"), ctx=canvas.getContext("2d");
+const stage=$("#stage");
+
+const voice=new Voice({
+  onText:t=>{ $("#talkInput").value=t; sendChat(t); },
+  onState:()=>{}
+});
+const tracker=new LocationTracker(()=>{ fetchWeather(); });
+
+function toast(text,ms=4200){const el=$("#toast");el.textContent=text;el.hidden=false;
+  clearTimeout(toast._t);toast._t=setTimeout(()=>el.hidden=true,ms);}
+function bubble(text,ms=9000){const el=$("#bubble");el.textContent=text;el.hidden=false;
+  bubbleUntil=Date.now()+ms;}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function bar(label,v){return `<div>${label}: <b>${Math.round(v)}%</b></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,v))}%"></i></div>`;}
+
+async function refreshLive(){
+  const ok=await brain.detectServerBrain().catch(()=>false);
+  $("#livePill").textContent=ok?"● Buddy live (cloud AI)":"● Buddy live (local brain)";
+  $("#syncStatus").textContent=(ok?"Cloud AI connected":"Saved on this device")+" · "+VERSION;
 }
-fileInput.onchange = async () => {
-  const selected = [...fileInput.files]; fileInput.value = "";
-  for (const file of selected) {
-    const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type) || file.type === "application/pdf" ||
-      /\.(txt|md|csv|json)$/i.test(file.name);
-    if (!allowed) { addMsg("buddy", "I can't read that file type yet. Please use an image, PDF, TXT, Markdown, CSV or JSON file."); continue; }
-    if (file.size > 12 * 1024 * 1024) { addMsg("buddy", file.name + " is over the 12 MB per-file limit."); continue; }
-    if (pendingAttachments.length >= 5) { addMsg("buddy", "You can attach up to 5 files per message."); break; }
-    try {
-      let item = { name: file.name, type: file.type || "text/plain" };
-      if (item.type.startsWith("image/") || item.type === "application/pdf") {
-        item.data = await new Promise((resolve, reject) => {
-          const reader = new FileReader(); reader.onload = () => resolve(reader.result);
-          reader.onerror = reject; reader.readAsDataURL(file);
-        });
-      } else item.text = await file.text();
-      pendingAttachments.push(item);
-    } catch { addMsg("buddy", "I couldn't read " + file.name + ". Try another copy."); }
+function clockTick(){
+  const now=new Date();
+  const date=now.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+  const time=now.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  const season=["winter","winter","spring","spring","spring","summer","summer","summer","autumn","autumn","autumn","winter"][now.getMonth()];
+  const icon={winter:"❄️",spring:"🌸",summer:"☀️",autumn:"🍂"}[season];
+  const temp=world.weather.temp!=null?` · ${Math.round(world.weather.temp)}°C`:"";
+  $("#clockPill").textContent=`${date} · ${icon} ${season} ${time}${temp}`;
+  $("#popCount").textContent=world.citizens.length+1;
+}
+setInterval(clockTick,1000);clockTick();
+
+async function fetchWeather(){
+  const loc=tracker.snapshot(); if(!loc) return;
+  try{
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude.toFixed(3)}&longitude=${loc.longitude.toFixed(3)}&current=temperature_2m,weather_code,wind_speed_10m&timezone=auto`;
+    const r=await fetch(url); if(!r.ok) return;
+    const d=await r.json(), c=d.current||{};
+    const code=c.weather_code;
+    const kind=code>=95?"storm":code>=71&&code<=86?"snow":code>=51?"rain":code>=45?"drizzle":"clear";
+    world.weather={kind,temp:c.temperature_2m,label:kind};
+    log(world,`Real weather synced: ${kind}, ${Math.round(c.temperature_2m)}°C.`);
+    clockTick();
+  }catch{}
+}
+
+// ---- chat: caretaker <-> Buddy, bubble above him, existing AI connection ----
+async function sendChat(raw){
+  const text=(raw||"").trim(); if(!text) return;
+  $("#talkInput").value="";
+  memory.log("user",text);
+  bubble("…thinking 💭",20000);
+  let reply=groundedAnswer(world,text);
+  if(!reply){
+    try{
+      const context=nowContext(tracker.snapshot());
+      reply=await brain.reply(gameContext(world)+text,context,[]);
+    }catch(e){ reply="My AI connection hiccuped: "+e.message+" — but I'm still here in Buddy City with you. 💙"; }
   }
-  renderAttachments();
+  memory.log("buddy",reply);
+  bubble(reply,Math.min(22000,6000+reply.length*55));
+  if(speakReplies) voice.speak(reply,{voiceURI:personality.t.voiceURI,rate:personality.t.rate,pitch:personality.t.pitch});
+  journal(world,`The caretaker talked with me: “${text.slice(0,90)}” — I answered from my heart and my city.`);
+  saveWorld(world);
+}
+$("#talkBtn").onclick=()=>{closeSheets();const bar=$("#talkBar");bar.hidden=!bar.hidden;
+  if(!bar.hidden) $("#talkInput").focus({preventScroll:true});};
+$("#talkBar").onsubmit=e=>{e.preventDefault();sendChat($("#talkInput").value);};
+$("#micBtn").onclick=()=>voice.listenOnce();
+$("#soundBtn").onclick=()=>{speakReplies=!speakReplies;
+  $("#soundBtn").textContent=speakReplies?"🔊 Voice":"🔇 Muted";
+  if(!speakReplies) voice.stopSpeaking();};
+$("#pauseBtn").onclick=()=>{world.paused=!world.paused;
+  $("#pauseBtn").textContent=world.paused?"▶️":"⏸";
+  toast(world.paused?"Buddy City paused.":"Buddy City resumes.");};
+document.querySelectorAll("#toolbar [data-tool]").forEach(btn=>{
+  btn.onclick=()=>{tool=btn.dataset.tool;
+    document.querySelectorAll("#toolbar [data-tool]").forEach(b=>b.classList.toggle("active",b===btn));};
+});
+
+// ---- panels ----
+function closeSheets(){$("#panel").hidden=true;$("#journalPanel").hidden=true;$("#logPanel").hidden=true;}
+function sheet(el,html){closeSheets();el.innerHTML=`<button class="close" aria-label="Close">×</button>`+html;
+  el.hidden=false;el.querySelector(".close").onclick=()=>el.hidden=true;}
+$("#journalBtn").onclick=()=>sheet($("#journalPanel"),
+  `<h2>Buddy's journal 📖</h2>`+world.journal.slice(0,30).map(e=>
+   `<div class="entry"><span class="muted">${new Date(e.at).toLocaleString("en-GB")}</span><br>${esc(e.text)}</div>`).join(""));
+$("#logBtn").onclick=()=>sheet($("#logPanel"),
+  `<h2>City log 🏙️</h2>`+world.log.slice(0,40).map(e=>
+   `<div class="entry"><span class="muted">${new Date(e.at).toLocaleTimeString("en-GB")}</span> ${esc(e.text)}</div>`).join(""));
+$("#mindBtn").onclick=()=>{
+  const b=world.buddy,m=world.mind,s=evolution.stats();
+  sheet($("#panel"),`<h2>Buddy's mind &amp; city 🧠</h2>
+  <p><b>${esc(world.eraName)}</b> · era ${world.era} · ${world.citizens.length+1} robots (Buddy + ${world.citizens.length} citizens)</p>
+  <p>Right now Buddy is <b>${esc(b.action)}</b>.</p>
+  <div class="grid"><div>${bar("Energy",b.energy)}${bar("Integrity",b.integrity)}</div>
+  <div>${bar("Curiosity",b.curiosity)}${bar("Mood",b.mood)}</div></div>
+  <p>🧠 Simulated mind: <b>${m.neurons.toLocaleString()}</b> represented neurons · <b>${m.connections.toLocaleString()}</b> connections · ${m.council.toLocaleString()} council voices · self-model ${Math.round(m.selfModel)}%</p>
+  <p class="muted">Honest note: this is a simulated model of self-awareness inside the game, not proven consciousness. Buddy's growth is memory, reflection, personality and city life — plus his connected AI brain for conversation.</p>
+  <p>📚 Concepts learned: ${world.concepts.map(esc).join(", ")}</p>
+  <p>💬 City words: ${world.words.length?world.words.map(w=>`<b>${esc(w.word)}</b> (${esc(w.meaning)})`).join("; "):"none yet"}</p>
+  <p>🛠️ Inventions: ${world.inventions.length?world.inventions.map(esc).join(", "):"none yet"} · crafted ${world.stats.crafted} · built ${world.stats.built} · explored ${world.stats.explored} · helped ${world.stats.helped}</p>
+  <p>🔩 Resources: ${world.resources.scrap} scrap · 💎 ${world.resources.crystal} crystal · 💾 ${world.resources.data} data · ⚙️ ${world.resources.parts} parts · ⚡ ${Math.round(world.resources.energy)} city energy</p>
+  <p>💙 Long-term memories about you: ${s.memories} · conversations: ${s.conversations} · reflections: ${s.reflections}</p>
+  <p><button id="reflectBtn">Reflect now</button> <button id="locBtn2">📍 Share location for real weather</button></p>`);
+  $("#reflectBtn").onclick=()=>{const text=evolution.reflect();bubble(text,16000);journal(world,"I reflected: "+text);};
+  $("#locBtn2").onclick=()=>{tracker.enable();toast("Asking your browser for location — only for real weather, never saved.");};
 };
-function setRobot(mode, label) { robot.className = "robot " + mode;
-  if (label) stateEl.textContent = label; }
-const voice = new Voice({
-  onText: t => { $("#input").value = t; send(); },
-  onState: (mode, note) => setRobot(mode === "speaking" ? "speaking happy" : mode,
-    note || { speaking: "Speaking… 🎙", listening: "Listening…",
-      idle: "Hi, I’m BUDDY. Say “Buddy” or type below." }[mode]) });
-const tracker = new LocationTracker(renderLocation);
-function renderLocation() {
-  const btn = $("#locBtn");
-  btn.textContent = tracker.enabled ? "📍 Location on (tap to stop)" : "📍 Share location";
-  const text = tracker.error ? "📍 " + tracker.error
-    : tracker.location ? "📍 " + describeLocation(tracker.location)
-    : tracker.enabled ? "📍 Asking your browser for location…"
-    : "📍 Location off — I won’t guess where you are.";
-  $("#locState").textContent = text; $("#locState2").textContent = text;
-}
-function tickClock() { const c = nowContext(tracker.snapshot());
-  $("#clock").textContent = `🕐 ${c.weekday} ${c.localDate} · ${c.localTime} (${c.timezone})`; }
-setInterval(tickClock, 1000); tickClock(); renderLocation();
 
-function addMsg(role, text, { feedback = false } = {}) {
-  const div = document.createElement("div");
-  div.className = "msg " + role; div.textContent = text;
-  const meta = document.createElement("small");
-  meta.textContent = (role === "buddy" ? "🤖 BUDDY · " + (brain.mode === "llm" ? "advanced" : "smart") + " brain · " : "You · ") +
-    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  div.append(meta);
-  if (feedback) { const fb = document.createElement("span"); fb.className = "fb";
-    [["👍", true], ["👎", false]].forEach(([icon, good]) => {
-      const b = document.createElement("button"); b.textContent = icon;
-      b.title = good ? "Good reply — learn from this" : "Poor reply — learn from this";
-      b.onclick = () => { evolution.recordFeedback(good, text);
-        meta.textContent += good ? " · 👍 learned" : " · 👎 noted, I'll adjust";
-        fb.remove(); renderMind(); };
-      fb.append(b); });
-    div.append(fb); }
-  $("#messages").append(div);
-  $("#messages").scrollTop = $("#messages").scrollHeight;
-  return div;
-}
-async function send() {
-  const input = $("#input"), text = input.value.trim();
-  if (!text && !pendingAttachments.length) return;
-  const attachments = pendingAttachments.slice();
-  pendingAttachments = []; renderAttachments(); input.value = "";
-  const shown = (text || "Please inspect these attachments.") +
-    (attachments.length ? "\n\nAttached: " + attachments.map(x => x.name).join(", ") : "");
-  addMsg("user", shown); memory.log("user", shown);
-  $("#thinking").hidden = false; setRobot("thinking", "Thinking…");
-  await new Promise(r => setTimeout(r, 350)); // let the thinking state show
-  let reply;
-  const context = nowContext(await tracker.ensureFresh());
-  try { reply = await brain.reply(text || "Please inspect the attached files and pictures. Describe what they contain and ask what I want to know if needed.", context, attachments); }
-  catch (e) { reply = "⚠ Something glitched in my circuits: " + e.message; }
-  $("#thinking").hidden = true; setRobot("happy", "Here you go:");
-  addMsg("buddy", reply, { feedback: true }); memory.log("buddy", reply);
-  if (speakReplies) voice.speak(reply, personality.t);
-  renderMemory(); renderMind();
-}
-$("#chatForm").onsubmit = e => { e.preventDefault(); send(); };
-document.querySelectorAll("[data-say]").forEach(b =>
-  b.onclick = () => { $("#input").value = b.dataset.say; send(); });
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button,.view").forEach(x => x.classList.remove("active"));
-  b.classList.add("active"); $("#view-" + b.dataset.view).classList.add("active");
-  renderMemory(); renderMind(); });
-$("#micBtn").onclick = () => voice.listenOnce();
-$("#locBtn").onclick = () => tracker.enabled ? tracker.disable() : tracker.enable();
-$("#stopBtn").onclick = () => { voice.stopSpeaking(); setRobot("idle"); };
-$("#wakeBtn").onclick = e => { voice.setWake(!voice.wake);
-  e.target.textContent = "Wake word: " + (voice.wake ? "on" : "off"); };
-$("#handsBtn").onclick = e => { voice.handsFree = !voice.handsFree;
-  e.target.textContent = "Hands-free: " + (voice.handsFree ? "on" : "off");
-  if (voice.handsFree) voice.listenOnce(); };
+// ---- canvas taps / tools ----
+canvas.addEventListener("pointerdown",e=>{
+  const r=canvas.getBoundingClientRect();
+  const px=e.clientX-r.left, py=e.clientY-r.top;
+  const horizon=r.height*0.16;
+  const wx=(px/r.width)*100, wy=((py-horizon)/(r.height-horizon))*72;
+  if(tool==="scrap"||tool==="crystal"){
+    world.nodes.push({id:"n"+Date.now(),kind:tool,x:Math.max(4,Math.min(96,wx)),y:Math.max(8,Math.min(68,wy)),amount:2});
+    toast(tool==="scrap"?"🔩 Scrap dropped for Buddy.":"💎 Crystal planted for Buddy.");
+    log(world,`Caretaker dropped ${tool}.`);return;
+  }
+  if(tool==="charge"){world.buddy.energy=100;world.resources.energy=Math.min(200,world.resources.energy+20);
+    bubble("⚡ Charged! Thank you, caretaker — I feel sparkly!",6000);return;}
+  // inspect: nearest building / citizen / Buddy
+  const [bx,by]=project(r.width,r.height,world.buddy.x,world.buddy.y);
+  if(Math.hypot(px-bx,py-by)<54){$("#mindBtn").click();return;}
+  let best=null,bd=1e9;
+  for(const b of BUILDINGS){const [x,y]=project(r.width,r.height,b.x,b.y);
+    const d=Math.hypot(px-x,py-y);if(d<bd){bd=d;best=b;}}
+  if(best&&bd<90){const st=world.buildings[best.id];
+    sheet($("#panel"),`<h2>${best.icon} ${esc(best.name)}</h2><p>${esc(best.desc)}.</p>
+    <p>Level ${st.level} · upgrade progress ${Math.round(st.progress)}%</p>
+    <p class="muted">Buddy improves buildings himself when the city has scrap.</p>`);return;}
+  closeSheets();
+});
 
-// ---- Memory dashboard ----
-function renderMemory() {
-  const q = $("#memSearch").value.trim();
-  const list = q ? memory.search(q, 50).map(h => h.memory)
-    : [...memory.data.memories].reverse();
-  const s = evolution.stats();
-  $("#memStats").innerHTML = [["Memories", s.memories], ["Messages", s.conversations],
-    ["Graph links", s.links], ["Approval", s.approval]]
-    .map(([k, v]) => `<div class="card"><b>${v}</b>${k}</div>`).join("");
-  $("#memList").innerHTML = list.length ? "" :
-    `<p class="muted">${q ? "No memories match that search." : "No memories yet — teach BUDDY in chat or add one above."}</p>`;
-  list.forEach(m => {
-    const row = document.createElement("div"); row.className = "mem";
-    const left = document.createElement("div");
-    const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = m.kind;
-    const txt = document.createElement("span"); txt.textContent = " " + m.text;
-    const sub = document.createElement("div"); sub.className = "muted";
-    sub.style.fontSize = "12px";
-    sub.textContent = `stored ${new Date(m.created).toLocaleDateString()} · used ${m.uses}× · ${m.links?.length || 0} links`;
-    left.append(tag, txt, sub); row.append(left);
-    const btns = document.createElement("div");
-    const edit = Object.assign(document.createElement("button"), { textContent: "✏️" });
-    edit.onclick = () => { const t = prompt("Correct this memory:", m.text);
-      if (t) { memory.edit(m.id, t); renderMemory(); } };
-    const del = Object.assign(document.createElement("button"), { textContent: "🗑" });
-    del.onclick = () => { if (confirm("Delete this memory forever?")) {
-      memory.remove(m.id); renderMemory(); renderMind(); } };
-    btns.append(edit, del); row.append(btns); $("#memList").append(row);
-  });
+// keyboard inset so talk bar stays visible
+if(window.visualViewport){
+  const vv=window.visualViewport;
+  const upd=()=>{const kb=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+    stage.style.setProperty("--kb",(kb>60?kb:0)+"px");};
+  vv.addEventListener("resize",upd);vv.addEventListener("scroll",upd);upd();
 }
-$("#memForm").onsubmit = e => { e.preventDefault();
-  memory.add($("#memInput").value, $("#memKind").value, "dashboard");
-  $("#memInput").value = ""; renderMemory(); renderMind(); };
-$("#memSearch").oninput = renderMemory;
-$("#exportBtn").onclick = () => { const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([memory.exportJSON()], { type: "application/json" }));
-  a.download = "buddy-backup.json"; a.click(); };
-$("#importFile").onchange = async e => { try {
-    memory.importJSON(await e.target.files[0].text());
-    alert("Backup restored."); renderMemory(); renderMind(); }
-  catch (err) { alert("Restore failed: " + err.message); } };
-$("#wipeBtn").onclick = () => { if (confirm("Delete ALL BUDDY data on this device?")) memory.wipe(); };
-// ---- Mind dashboard ----
-function renderMind() {
-  const s = evolution.stats();
-  $("#mindStats").innerHTML = [["Memories", s.memories], ["Reflections", s.reflections],
-    ["Active plans", s.plans], ["Reply approval", s.approval]]
-    .map(([k, v]) => `<div class="card"><b>${v}</b>${k}</div>`).join("");
-  const last = memory.data.reflections.at(-1);
-  if (last) $("#reflection").textContent = last.text;
-  $("#gaps").innerHTML = evolution.gaps().map(g => `<li></li>`).join("");
-  [...$("#gaps").children].forEach((li, i) => li.textContent = evolution.gaps()[i]);
-  $("#plans").innerHTML = "";
-  memory.data.plans.forEach((p, i) => { const li = document.createElement("li");
-    const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: p.done });
-    cb.onchange = () => { p.done = cb.checked; memory.save(); renderMind(); };
-    li.append(cb, " " + p.text); $("#plans").append(li); });
-  const byId = Object.fromEntries(memory.data.memories.map(m => [m.id, m.text]));
-  const edges = memory.data.memories.flatMap(m => (m.links || [])
-    .filter(id => byId[id]).map(id => `“${m.text}” ↔ “${byId[id]}”`)).slice(0, 8);
-  $("#graph").textContent = edges.length ? edges.join("\n") :
-    "Links appear automatically as related memories accumulate.";
-  $("#graph").style.whiteSpace = "pre-wrap";
-}
-$("#reflectBtn").onclick = () => { $("#reflection").textContent = evolution.reflect(); renderMind(); };
-$("#planForm").onsubmit = e => { e.preventDefault();
-  memory.data.plans.push({ text: $("#planInput").value, done: false,
-    created: new Date().toISOString() });
-  memory.save(); $("#planInput").value = ""; renderMind(); };
 
-// ---- Personality / voice / brain settings ----
-const TRAITS = ["friendliness", "humour", "curiosity", "formality", "energy"];
-$("#sliders").innerHTML = TRAITS.map(t =>
-  `<label>${t[0].toUpperCase() + t.slice(1)} <span id="v-${t}"></span>
-   <input type="range" min="0" max="100" id="s-${t}"></label>`).join("");
-TRAITS.forEach(t => { const el = $("#s-" + t); el.value = personality.t[t];
-  $("#v-" + t).textContent = Math.round(personality.t[t]);
-  el.oninput = () => { personality.t[t] = +el.value;
-    $("#v-" + t).textContent = el.value; personality.save(); }; });
-function loadVoices() { const vs = voice.voices();
-  $("#voiceSel").innerHTML = vs.map(v =>
-    `<option value="${v.voiceURI}">${v.name} (${v.lang})</option>`).join("");
-  if (personality.t.voiceURI) $("#voiceSel").value = personality.t.voiceURI; }
-loadVoices(); speechSynthesis?.addEventListener?.("voiceschanged", loadVoices);
-$("#voiceSel").onchange = e => { personality.t.voiceURI = e.target.value; personality.save(); };
-[["rate", "#rate"], ["pitch", "#pitch"]].forEach(([k, sel]) => {
-  $(sel).value = personality.t[k];
-  $(sel).oninput = e => { personality.t[k] = +e.target.value; personality.save(); }; });
-$("#voiceTest").onclick = () => voice.speak(
-  "Hello! I'm BUDDY, your robot companion. Beep boop, delighted to meet you.", personality.t);
-async function brainStatus() { await brain.detectServerBrain();
-  const state = brain.serverStatus || {};
-  $("#status").textContent = brain.mode === "llm" ? `● AI provider live (${brain.model})` : "● AI provider not connected";
-  $("#apiState").textContent = brain.mode === "llm"
-    ? `Your AI provider is connected through Railway (${brain.model}). Your API key stays on the server.`
-    : state.setup === "missing_api_key"
-      ? "Railway is running, but it cannot see BUDDY_LLM_API_KEY. In Railway → your BUDDY service → Variables, add the variable name BUDDY_LLM_API_KEY and paste your provider API key as its value, then redeploy."
-      : state.setup === "missing_token"
-        ? "The AI provider key is configured, but BUDDY_TOKEN is missing in Railway. Add BUDDY_TOKEN in Railway Variables and redeploy."
-        : state.setup === "unreachable"
-          ? "BUDDY cannot reach its Railway server. Check that the Railway deployment is active."
-          : "The AI provider is not connected. Check Railway Variables and deployment."; }
-// ---- Boot ----
-document.addEventListener("buddy:synced", () => { renderMemory(); renderMind(); });
-brainStatus(); renderMemory(); renderMind();
-const returning = memory.data.conversations.length > 0;
-const name = memory.data.profile.name;
-addMsg("buddy", returning
-  ? `Welcome back${name ? ", " + name : ""}! I remember ${memory.data.memories.length} things and ${memory.data.conversations.length} past messages. Where did we leave off?`
-  : "Hello! I'm BUDDY 🤖 — a robot companion with long-term memory. Try: “my name is …”, “remember that I love …”, then ask “what do you remember about me?”");
-speakReplies = false; // don't talk until the user interacts (browser policy + manners)
-document.addEventListener("pointerdown", () => speakReplies = true, { once: true });
-document.addEventListener("keydown", () => speakReplies = true, { once: true });
+// ---- main loop ----
+function resize(){
+  const r=stage.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr);
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+}
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  resize();
+  const events=stepWorld(world,dt);
+  if(events.length) toast(events[0]);
+  const r=stage.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const {buddyScreen}=draw(ctx,r.width,r.height,world,now/1000,world.weather);
+  const bub=$("#bubble");
+  if(!bub.hidden){
+    if(Date.now()>bubbleUntil) bub.hidden=true;
+    else{ bub.style.left=Math.max(90,Math.min(r.width-90,buddyScreen[0]))+"px";
+          bub.style.top=Math.max(70,buddyScreen[1])+"px"; }
+  }
+  if(now-lastSave>8000){lastSave=now;saveWorld(world);}
+  requestAnimationFrame(frame);
+}
+window.addEventListener("pagehide",()=>saveWorld(world));
+document.addEventListener("visibilitychange",()=>{if(document.hidden)saveWorld(world);else{fetchWeather();refreshLive();}});
+
+refreshLive();
+if(away) toast(`Welcome back! Buddy lived ${away} minutes of city life while you were away. 💙`,7000);
+else bubble("Hi caretaker! Welcome to Buddy City — my robot civilisation. Talk to me any time. 🤖💙",9000);
+$("#loading").hidden=true;
+requestAnimationFrame(frame);

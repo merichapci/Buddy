@@ -1,14 +1,1 @@
-{
-  "name": "BUDDY AI",
-  "short_name": "BUDDY",
-  "description": "Your evolving AI robot companion",
-  "start_url": ".",
-  "scope": ".",
-  "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#071426",
-  "theme_color": "#071426",
-  "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
-  ]
-}
+{"background_color":"#0b1e3a","description":"Buddy the AI robot lives, explores, builds and learns in his own robot civilisation. Talk to him any time.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"name":"Buddy City — Robot Civilisation","orientation":"portrait","scope":".","short_name":"BUDDY","start_url":".","theme_color":"#0b1e3a"}
